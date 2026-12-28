@@ -59,3 +59,7 @@ services/risk_engine/.venv/
 **/*.py[cod]
 .pytest_cache/
 .ruff_cache/
+
+# Local MRLC build notes. This folder can contain real teacher names, so Git must ignore it.
+/MRLC_SPEC.md
+/MRLC_SPEC.md/

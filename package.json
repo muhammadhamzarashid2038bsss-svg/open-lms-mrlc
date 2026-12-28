@@ -14,7 +14,7 @@
     "db:test:verify": "tsx scripts/test-database-command.ts verify",
     "db:test:migrate": "tsx scripts/test-database-command.ts migrate",
     "db:test:seed": "tsx scripts/test-database-command.ts seed",
-    "db:dev": "prisma dev --detach --name open-lms-refuge",
+    "db:dev": "prisma dev --detach --name open-lms-mrlc",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
