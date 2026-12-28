@@ -287,14 +287,16 @@ export function canOpenSpreadsheetTools(actor: Actor): boolean {
 // conflict-resolution job through this check. Admins and learners do not.
 export function canViewProgressNote(
   actor: Actor,
-  note: { centerId: string; sectionId: string; offeringId?: string | null },
+  note: { centerId: string; sectionId: string; offeringId?: string | null; authorId?: string | null },
 ): boolean {
   if (!activeActor(actor) || !sharesCenter(actor, note.centerId)) return false;
   if (actor.role === "PARENT") return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
+    // A new teacher receives the class list. They do not inherit the previous
+    // teacher's notes. The director can still open every note.
+    if (!note.authorId || note.authorId !== actor.id) return false;
     if (note.offeringId) return actor.assignedOfferingIds.includes(note.offeringId);
-    if (note.offeringId === null) return false;
     return teacherHasSection(actor, note.sectionId);
   }
   return false;

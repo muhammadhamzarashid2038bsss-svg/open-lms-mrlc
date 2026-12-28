@@ -138,8 +138,8 @@ export async function listOpenConflicts(actor: Actor): Promise<ConflictListItem[
     where: {
       state: "OPEN",
       OR: [
-        { gradeEntry: { assignment: { offeringId: { in: actor.assignedOfferingIds } } } },
-        { progressNote: { offeringId: { in: actor.assignedOfferingIds } } },
+        { gradeEntry: { recordedById: actor.id, assignment: { offeringId: { in: actor.assignedOfferingIds } } } },
+        { progressNote: { authorId: actor.id, offeringId: { in: actor.assignedOfferingIds } } },
       ],
     },
     orderBy: { createdAt: "asc" },
@@ -195,6 +195,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
       gradeEntry: {
         select: {
           id: true,
+          recordedById: true,
           assignment: { select: { title: true, maxPoints: true, sectionId: true, offeringId: true, section: { select: { centerId: true } } } },
           learner: { select: { learnerCode: true, displayName: true } },
         },
@@ -202,6 +203,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
       progressNote: {
         select: {
           id: true,
+          authorId: true,
           sectionId: true,
           offeringId: true,
           section: { select: { name: true, centerId: true } },
@@ -214,6 +216,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
   if (row.entityType === "GRADE_ENTRY" && row.gradeEntry && row.gradeVersionA && row.gradeVersionB && row.shownGradeVersion) {
     const section = row.gradeEntry.assignment;
     if (!canEditAssignedRecords(actor, { id: section.sectionId, centerId: section.section.centerId }, section.offeringId)) return null;
+    if (row.gradeEntry.recordedById !== actor.id) return null;
     const toCopy = (version: typeof row.gradeVersionA, provisional: boolean): ConflictCopy => ({
       id: version.id,
       provisional,
@@ -248,6 +251,7 @@ export async function readConflict(actor: Actor, conflictId: string): Promise<Co
   if (row.entityType === "PROGRESS_NOTE" && row.progressNote && row.noteVersionA && row.noteVersionB && row.shownNoteVersion) {
     const section = row.progressNote.section;
     if (!canEditAssignedRecords(actor, { id: row.progressNote.sectionId, centerId: section.centerId }, row.progressNote.offeringId)) return null;
+    if (row.progressNote.authorId !== actor.id) return null;
     const toCopy = (version: typeof row.noteVersionA, provisional: boolean): ConflictCopy => ({
       id: version.id,
       provisional,

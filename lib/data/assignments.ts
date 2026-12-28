@@ -135,6 +135,11 @@ export async function loadSectionGradebook(
   const offering = section?.offerings.length === 1 ? section.offerings[0] : null;
   if (!section || !offering || !actor.assignedOfferingIds.includes(offering.id)) return null;
   if (!canEditAssignedRecords(actor, { id: section.id, centerId: section.centerId }, offering.id)) return null;
+  const currentTeachers = await prisma.offeringTeacher.findMany({
+    where: { offeringId: offering.id, endsOn: null, accessClosed: false },
+    select: { teacherId: true },
+  });
+  const currentTeacherIds = new Set(currentTeachers.map((row) => row.teacherId));
   const [grades, openConflicts, submissions] = await Promise.all([
     prisma.gradeEntry.findMany({
       where: { assignment: { sectionId: section.id, offeringId: offering.id } },
@@ -145,6 +150,7 @@ export async function loadSectionGradebook(
         points: true,
         academicNote: true,
         versionVector: true,
+        recordedById: true,
       },
     }),
     prisma.syncConflict.findMany({
@@ -161,6 +167,9 @@ export async function loadSectionGradebook(
     openConflicts.map((row) => row.gradeEntryId).filter((id): id is string => id !== null),
   );
   const visibleGrades = grades.flatMap((grade) => {
+    // Teachers who still share this subject can see each other's current marks.
+    // After reassignment the old teacher is no longer assigned, so their marks stay hidden.
+    if (!currentTeacherIds.has(grade.recordedById)) return [];
     const versionVector = parseVersionVector(grade.versionVector);
     if (!versionVector) return [];
     return [

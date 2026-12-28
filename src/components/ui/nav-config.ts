@@ -51,6 +51,7 @@ const ICONS: Record<string, LucideIcon> = {
   courses: Library,
   offerings: BookOpen,
   groups: Users,
+  classes: Users,
   timetable: CalendarDays,
 };
 

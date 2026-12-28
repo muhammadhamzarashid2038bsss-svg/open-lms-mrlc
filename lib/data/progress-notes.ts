@@ -46,6 +46,7 @@ const noteSelect = {
   updatedAt: true,
   sectionId: true,
   offeringId: true,
+  authorId: true,
   section: { select: { name: true, centerId: true } },
   learner: { select: { learnerCode: true, displayName: true } },
   customSkillTag: { select: { name: true, active: true } },
@@ -104,7 +105,7 @@ export async function readProgressNote(actor: Actor, noteId: string): Promise<Pr
   const note = await prisma.progressNote.findUnique({ where: { id: noteId }, select: noteSelect });
   if (!note) return null;
   const centerId = note.section.centerId;
-  if (!canViewProgressNote(actor, { centerId, sectionId: note.sectionId, offeringId: note.offeringId })) return null;
+  if (!canViewProgressNote(actor, { centerId, sectionId: note.sectionId, offeringId: note.offeringId, authorId: note.authorId })) return null;
   await prisma.$transaction(async (tx) => {
     await writeNoteViewAudits(tx, actor, [note.id], { source: "online" });
   });

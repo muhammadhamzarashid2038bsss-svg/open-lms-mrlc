@@ -167,6 +167,9 @@ function attendanceInsert(row: AttendanceRow) {
     syncedAt: row.syncedAt,
     createdOffline: row.createdOffline,
     createdAt: row.createdAt,
+    // Demo rows are historical. A null receipt order matches the schema test
+    // and keeps a reseed from looking like a live phone upload.
+    receiptOrder: null,
   };
 }
 

@@ -334,6 +334,11 @@ async function applyGrade(
       where: { assignmentId_learnerId: { assignmentId: mutation.assignmentId, learnerId: mutation.learnerId } },
     });
   }
+  // One mark exists per assignment and student. A new teacher must not
+  // overwrite the previous teacher's mark, and must not be shown it.
+  if (grade && grade.recordedById !== actor.id) {
+    return rejected(mutation.clientMutationId, "forbidden");
+  }
 
   const recordedAt = new Date(mutation.deviceRecordedAt);
   if (!grade) {
@@ -617,6 +622,11 @@ async function applyNote(
   const note = await tx.progressNote.findUnique({ where: { id: mutation.recordId } });
   if (note && (note.sectionId !== mutation.sectionId || note.learnerId !== mutation.learnerId || (note.offeringId !== null && note.offeringId !== noteOffering.offering.id))) {
     return rejected(mutation.clientMutationId, "wrong_record");
+  }
+  // A replacement teacher writes their own notes. They cannot edit the
+  // previous teacher's note, even if they know its id.
+  if (note && note.authorId !== actor.id) {
+    return rejected(mutation.clientMutationId, "forbidden");
   }
 
   const recordedAt = new Date(mutation.deviceRecordedAt);

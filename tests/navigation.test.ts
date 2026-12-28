@@ -27,8 +27,9 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/export",
     "/handoff",
     "/spreadsheet",
+    "/classes",
   ],
-  TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export"],
+  TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export", "/classes"],
   CENTER_DIRECTOR: [
     "/student",
     "/student/homework",
@@ -116,6 +117,7 @@ describe("role navigation", () => {
     expect(navigationFor("CENTER_DIRECTOR").menuLabel).toBe("Reports");
     expect(navigationFor("CENTER_DIRECTOR").items.map((item) => item.label)).toEqual([
       "Home",
+      "Classes",
       "Groups",
       "Offerings",
       "People",
@@ -134,6 +136,7 @@ describe("role navigation", () => {
       ["Home", "/admin"],
       ["Accounts", "/admin#accounts"],
       ["Sections", "/admin#sections"],
+      ["Classes", "/classes"],
       ["Groups", "/sections"],
       ["Courses", "/courses"],
       ["Offerings", "/offerings"],

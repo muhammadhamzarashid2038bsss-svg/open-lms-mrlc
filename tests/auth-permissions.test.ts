@@ -73,8 +73,8 @@ const morningFile: ResourceScope = {
 describe("role permission matrix", () => {
   const student = actor({ role: "STUDENT", id: "user-learner-1", learnerId: "learner-1", enrolledSectionIds: ["morning"] });
   const otherStudent = actor({ role: "STUDENT", id: "user-learner-2", learnerId: "learner-2", enrolledSectionIds: ["morning"] });
-  const morningTeacher = actor({ role: "TEACHER", assignedSectionIds: ["morning"] });
-  const afternoonTeacher = actor({ role: "TEACHER", assignedSectionIds: ["afternoon"] });
+  const morningTeacher = actor({ role: "TEACHER", id: "teacher-morning", assignedSectionIds: ["morning"] });
+  const afternoonTeacher = actor({ role: "TEACHER", id: "teacher-afternoon", assignedSectionIds: ["afternoon"] });
   const director = actor({ role: "CENTER_DIRECTOR" });
   const otherDirector = actor({ role: "CENTER_DIRECTOR", centerId: centerB });
   const admin = actor({ role: "ADMIN" });
@@ -122,10 +122,11 @@ describe("role permission matrix", () => {
     expect(canEditAssignedRecords(admin, morning)).toBe(false);
     expect(canEditAssignedRecords(student, morning)).toBe(false);
     expect(canEditAssignedRecords(switchedOff, morning)).toBe(false);
-    const morningNote = { centerId: morning.centerId, sectionId: morning.id };
-    const afternoonNote = { centerId: afternoon.centerId, sectionId: afternoon.id };
+    const morningNote = { centerId: morning.centerId, sectionId: morning.id, authorId: morningTeacher.id };
+    const afternoonNote = { centerId: afternoon.centerId, sectionId: afternoon.id, authorId: afternoonTeacher.id };
     expect(canViewProgressNote(morningTeacher, morningNote)).toBe(true);
     expect(canViewProgressNote(afternoonTeacher, morningNote)).toBe(false);
+    expect(canViewProgressNote(morningTeacher, { ...morningNote, authorId: afternoonTeacher.id })).toBe(false);
     expect(canViewProgressNote(director, morningNote)).toBe(true);
     expect(canViewProgressNote(director, afternoonNote)).toBe(true);
     expect(canViewProgressNote(otherDirector, morningNote)).toBe(false);

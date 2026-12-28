@@ -101,6 +101,7 @@ async function applyEvent(tx: Tx, actor: Actor, deviceId: string, event: NoteVie
       id: true,
       sectionId: true,
       offeringId: true,
+      authorId: true,
       section: { select: { centerId: true } },
     },
   });
@@ -114,6 +115,7 @@ async function applyEvent(tx: Tx, actor: Actor, deviceId: string, event: NoteVie
     centerId: note.section.centerId,
     sectionId: note.sectionId,
     offeringId: note.offeringId,
+    authorId: note.authorId,
   });
   // A shared center phone uses one device id for every teacher who signs in.
   // Saving this refusal would occupy the event id, and the assigned teacher

@@ -57,6 +57,16 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
   const sectionIds = actor.assignedSectionIds;
   const offeringIds = actor.assignedOfferingIds;
   if (sectionIds.length === 0 || offeringIds.length === 0) return { sections: [], grades: [], notes: [], skillTags: [] };
+  const currentTeachers = await prisma.offeringTeacher.findMany({
+    where: { offeringId: { in: offeringIds }, endsOn: null, accessClosed: false },
+    select: { offeringId: true, teacherId: true },
+  });
+  const teachersByOffering = new Map<string, Set<string>>();
+  for (const row of currentTeachers) {
+    const set = teachersByOffering.get(row.offeringId) ?? new Set<string>();
+    set.add(row.teacherId);
+    teachersByOffering.set(row.offeringId, set);
+  }
   const [offerings, grades, notes, openConflicts, skillTags] = await Promise.all([
     prisma.courseOffering.findMany({
       where: { id: { in: offeringIds }, active: true, section: { centerId: actor.centerId } },
@@ -91,10 +101,13 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
         points: true,
         academicNote: true,
         versionVector: true,
+        recordedById: true,
+        assignment: { select: { offeringId: true } },
       },
     }),
     prisma.progressNote.findMany({
-      where: { sectionId: { in: sectionIds }, offeringId: { in: offeringIds } },
+      // Same rule for notes: the new teacher does not inherit the old notes.
+      where: { authorId: actor.id, sectionId: { in: sectionIds }, offeringId: { in: offeringIds } },
       select: {
         id: true,
         sectionId: true,
@@ -158,6 +171,10 @@ export async function loadRecordCatalog(actor: Actor): Promise<RecordCatalog | n
       learners: offering.section.enrollments.map((enrollment) => enrollment.learner),
     })),
     grades: grades.flatMap((grade) => {
+      const offeringId = grade.assignment.offeringId;
+      const current = offeringId ? teachersByOffering.get(offeringId) : undefined;
+      // Hide marks from a teacher who no longer teaches this subject.
+      if (!current?.has(grade.recordedById)) return [];
       const versionVector = parseVersionVector(grade.versionVector);
       if (!versionVector) return [];
       return [{

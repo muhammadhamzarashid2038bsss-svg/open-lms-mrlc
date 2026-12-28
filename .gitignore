@@ -63,3 +63,6 @@ services/risk_engine/.venv/
 # Local MRLC build notes. This folder can contain real teacher names, so Git must ignore it.
 /MRLC_SPEC.md
 /MRLC_SPEC.md/
+
+# Local MRLC class and teacher seed. It can contain real teacher names.
+/prisma/seed-mrlc-setup.ts

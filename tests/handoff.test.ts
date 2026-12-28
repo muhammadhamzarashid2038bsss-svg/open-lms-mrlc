@@ -712,8 +712,40 @@ describe("student transition profiles and audit trail", () => {
   });
 
   it("records a grade view from the signed-in teacher and hides the grade when the audit fails", async () => {
+    // teacherD was switched off earlier in this file. Their marks stay hidden
+    // from the remaining teacher, so this check uses a mark the remaining
+    // teacher recorded.
+    const offering = await prisma.courseOffering.findFirstOrThrow({
+      where: { sectionId: ids.d1, active: true },
+      select: { id: true },
+    });
+    const soloAssignment = await prisma.assignment.create({
+      data: {
+        sectionId: ids.d1,
+        offeringId: offering.id,
+        title: "Day13 solo mark",
+        kind: "PAPER",
+        maxPoints: "10.00",
+        createdById: ids.solo,
+      },
+      select: { id: true },
+    });
+    await prisma.gradeEntry.create({
+      data: {
+        assignmentId: soloAssignment.id,
+        learnerId: ids.l1,
+        points: "8.00",
+        recordedById: ids.solo,
+        deviceId: ids.device,
+        versionVector: { [ids.device]: 1 },
+        deviceRecordedAt: new Date("2026-10-02T00:00:00.000Z"),
+        syncedAt: new Date("2026-10-02T00:00:00.000Z"),
+        createdOffline: false,
+      },
+    });
     const book = await loadSectionGradebook(teacherSolo, ids.d1);
-    expect(book?.grades.length).toBeGreaterThan(0);
+    expect(book?.grades.some((grade) => grade.assignmentId === soloAssignment.id)).toBe(true);
+    expect(book?.grades.some((grade) => grade.academicNote === MARK_NOTE)).toBe(false);
     const gradeId = book?.grades[0]?.id ?? "";
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "VIEW", entityType: "GRADE_ENTRY", entityId: gradeId, actorId: ids.solo } });
     expect(audit.metadata).toEqual({ source: "online" });

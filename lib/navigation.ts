@@ -39,6 +39,7 @@ const TEACHER: NavDestination[] = [
 
 const DIRECTOR: NavDestination[] = [
   { id: "home", label: "Home", href: "/director", placement: "always" },
+  { id: "classes", label: "Classes", href: "/classes", placement: "always" },
   { id: "sections", label: "Groups", href: "/sections", placement: "always" },
   { id: "offerings", label: "Offerings", href: "/offerings", placement: "always" },
   { id: "people", label: "People", href: "/director#people", placement: "always" },
@@ -58,6 +59,7 @@ const ADMIN: NavDestination[] = [
   { id: "home", label: "Home", href: "/admin", placement: "always" },
   { id: "accounts", label: "Accounts", href: "/admin#accounts", placement: "always" },
   { id: "sections", label: "Sections", href: "/admin#sections", placement: "always" },
+  { id: "classes", label: "Classes", href: "/classes", placement: "always" },
   { id: "groups", label: "Groups", href: "/sections", placement: "wide" },
   { id: "courses", label: "Courses", href: "/courses", placement: "wide" },
   { id: "offerings", label: "Offerings", href: "/offerings", placement: "wide" },
@@ -102,6 +104,7 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/director/notes",
     "/director/skill-tags",
     "/courses",
+    "/classes",
     "/sections",
     "/offerings",
     "/manage/timetable",
@@ -110,7 +113,7 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/export",
     "/spreadsheet",
   ],
-  ADMIN: ["/admin", "/audit", "/export", "/courses", "/sections", "/offerings", "/manage/timetable"],
+  ADMIN: ["/admin", "/audit", "/export", "/courses", "/classes", "/sections", "/offerings", "/manage/timetable"],
   PARENT: ["/parent"],
 };
 
@@ -236,6 +239,7 @@ function currentDirector(path: string, hash: string): string {
   if (path === "/spreadsheet" || path.startsWith("/spreadsheet/")) return "spreadsheet";
   if (path === "/director/skill-tags") return "skill-tags";
   if (path === "/courses" || path.startsWith("/courses/")) return "courses";
+  if (path === "/classes" || path.startsWith("/classes/")) return "classes";
   if (path === "/sections" || path.startsWith("/sections/")) return "sections";
   if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
   if (path === "/manage/timetable") return "timetable";
@@ -250,6 +254,7 @@ function currentAdmin(path: string, hash: string): string {
   if (path === "/audit") return "audit";
   if (path === "/export") return "export";
   if (path === "/courses" || path.startsWith("/courses/")) return "courses";
+  if (path === "/classes" || path.startsWith("/classes/")) return "classes";
   if (path === "/sections" || path.startsWith("/sections/")) return "groups";
   if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
   if (path === "/manage/timetable") return "timetable";

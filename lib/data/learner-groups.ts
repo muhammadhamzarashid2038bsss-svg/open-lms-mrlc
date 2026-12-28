@@ -216,6 +216,14 @@ export async function enrolLearner(
   });
   if (existing?.status === "ACTIVE") return { ok: false, message: "This learner is already in the group." };
 
+  const activeElsewhere = await db.enrollment.findFirst({
+    where: { learnerId: learner.id, status: "ACTIVE", sectionId: { not: section.id } },
+    select: { id: true },
+  });
+  if (activeElsewhere) {
+    return { ok: false, message: "This student is already in another class. Move them instead of adding a second class." };
+  }
+
   const enrolledOn = todayUtc();
   try {
     if (existing) {

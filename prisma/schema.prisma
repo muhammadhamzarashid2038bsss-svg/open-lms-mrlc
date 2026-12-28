@@ -401,6 +401,7 @@ model User {
   registeredDevices       Device[]                 @relation("DeviceRegisteredBy")
   sectionAssignments      SectionTeacher[]
   offeringAssignments     OfferingTeacher[]
+  classTeacherAssignments ClassTeacherAssignment[]
   resourcesCreated        Resource[]
   assignmentsCreated      Assignment[]
   attendanceRecorded      AttendanceRecord[]       @relation("AttendanceRecordedBy")
@@ -578,6 +579,7 @@ model Section {
   updatedAt DateTime @updatedAt
 
   teachers        SectionTeacher[]
+  classTeachers   ClassTeacherAssignment[]
   offerings       CourseOffering[]
   enrollments     Enrollment[]
   resources       Resource[]
@@ -694,6 +696,26 @@ model SectionTeacher {
   @@index([teacherId, endsOn])
   @@index([sectionId, endsOn])
   @@map("section_teachers")
+}
+
+/// The teacher who looks after one whole class. A volunteer can teach a
+/// subject without being a class teacher. History stays when the class
+/// teacher changes, so a later report card can still name who held the class.
+model ClassTeacherAssignment {
+  id           String    @id @default(uuid()) @db.Uuid
+  sectionId    String    @db.Uuid
+  section      Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  teacherId    String    @db.Uuid
+  teacher      User      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  startsOn     DateTime  @db.Date
+  endsOn       DateTime? @db.Date
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([sectionId, teacherId, startsOn])
+  @@index([teacherId, endsOn])
+  @@index([sectionId, endsOn])
+  @@map("class_teacher_assignments")
 }
 
 model Resource {
