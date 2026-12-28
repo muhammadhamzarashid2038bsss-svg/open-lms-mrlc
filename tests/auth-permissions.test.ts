@@ -7,6 +7,7 @@ import {
   canViewProgressNote,
   canListAccounts,
   canManageCourse,
+  canManageRegistration,
   canManageResource,
   canManageTimetable,
   sectionsForMaterialUpload,
@@ -172,6 +173,11 @@ describe("role permission matrix", () => {
     expect(canManageCourse(otherDirector, centerA)).toBe(false);
     expect(canManageCourse(admin, centerA)).toBe(true);
     expect(canManageCourse(student, centerA)).toBe(false);
+    expect(canManageRegistration(director, centerA)).toBe(true);
+    expect(canManageRegistration(admin, centerA)).toBe(true);
+    expect(canManageRegistration(otherDirector, centerA)).toBe(false);
+    expect(canManageRegistration(morningTeacher, centerA)).toBe(false);
+    expect(canManageRegistration(student, centerA)).toBe(false);
     expect(canManageResource(morningTeacher, morningFile)).toBe(true);
     expect(canManageResource(morningTeacher, courseWide)).toBe(true);
     expect(canManageResource(afternoonTeacher, morningFile)).toBe(false);

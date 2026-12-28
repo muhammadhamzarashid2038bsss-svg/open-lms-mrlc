@@ -28,8 +28,9 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/handoff",
     "/spreadsheet",
     "/classes",
+    "/registration",
   ],
-  TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export", "/classes"],
+  TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export", "/classes", "/registration"],
   CENTER_DIRECTOR: [
     "/student",
     "/student/homework",
@@ -68,6 +69,7 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/export",
     "/handoff",
     "/spreadsheet",
+    "/registration",
   ],
 };
 
@@ -118,6 +120,7 @@ describe("role navigation", () => {
     expect(navigationFor("CENTER_DIRECTOR").items.map((item) => item.label)).toEqual([
       "Home",
       "Classes",
+      "Registration",
       "Groups",
       "Offerings",
       "People",
@@ -137,6 +140,7 @@ describe("role navigation", () => {
       ["Accounts", "/admin#accounts"],
       ["Sections", "/admin#sections"],
       ["Classes", "/classes"],
+      ["Registration", "/registration"],
       ["Groups", "/sections"],
       ["Courses", "/courses"],
       ["Offerings", "/offerings"],

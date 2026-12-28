@@ -310,6 +310,8 @@ model Center {
   skillTags          CenterSkillTag[]
   funderRequirements FunderRequirement[]
   guardianLinks      GuardianLink[]
+  familyRecords      FamilyRecord[]
+  studentRegistrations StudentRegistration[]
 
   @@map("centers")
 }
@@ -460,6 +462,7 @@ model LearnerProfile {
   transitionProfiles  TransitionProfile[]
   riskFlags           RiskFlag[]
   guardianLinks       GuardianLink[]
+  registration        StudentRegistration?
 
   @@unique([centerId, learnerCode])
   /// Lets a guardian link point at this learner and its centre together.
@@ -511,6 +514,69 @@ model GuardianLink {
   @@index([learnerId, revokedAt])
   @@index([centerId])
   @@map("guardian_links")
+}
+
+/// One family on the MRLC application form. Several children can share this
+/// row so parent names, phones, and the home address are typed once.
+/// Address and identity numbers are kept here because this MRLC copy needs
+/// them for registration. Teachers and students never open these screens.
+model FamilyRecord {
+  id                 String   @id @default(uuid()) @db.Uuid
+  centerId           String   @db.Uuid
+  center             Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  fatherName         String?
+  fatherAge          Int?
+  fatherNationality  String?
+  fatherTribe        String?
+  fatherPhone        String?
+  fatherEmail        String?
+  motherName         String?
+  motherAge          Int?
+  motherNationality  String?
+  motherTribe        String?
+  motherPhone        String?
+  motherEmail        String?
+  homeAddress        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  students StudentRegistration[]
+
+  @@index([centerId])
+  @@map("family_records")
+}
+
+/// Registration details for one student. The student row already exists, or
+/// is created once and enrolled in a class. A second learner is not created
+/// when Classes already added that child. ID numbers stay on this row and
+/// are hidden on the screen until a director or admin asks to see them.
+model StudentRegistration {
+  id                      String    @id @default(uuid()) @db.Uuid
+  centerId                String    @db.Uuid
+  center                  Center    @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  learnerId               String    @unique @db.Uuid
+  learner                 LearnerProfile @relation(fields: [learnerId], references: [id], onDelete: Restrict)
+  familyId                String    @db.Uuid
+  family                  FamilyRecord @relation(fields: [familyId], references: [id], onDelete: Restrict)
+  gender                  Gender?
+  dateOfBirth             DateTime? @db.Date
+  placeOfBirth            String?
+  nationality             String?
+  spokenDialect           String?
+  siblingCount            Int?
+  myanmarLevel            String?
+  arrivedInMalaysiaOn     DateTime? @db.Date
+  previousStudyPlace      String?
+  previousStudyDuration   String?
+  unhcrNumber             String?
+  passportNumber          String?
+  communityCardNumber     String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([centerId])
+  @@index([familyId])
+  @@map("student_registrations")
 }
 
 /// A phone or laptop that syncs. Its id is the key inside a version vector.

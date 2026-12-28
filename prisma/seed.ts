@@ -295,7 +295,9 @@ async function wipeDemo(tx: Prisma.TransactionClient): Promise<void> {
     await tx.attendanceRecord.deleteMany({ where: { learnerId: { in: learnerIds } } });
     await tx.learnerOptionalGender.deleteMany({ where: { learnerId: { in: learnerIds } } });
     await tx.learnerOptionalContact.deleteMany({ where: { learnerId: { in: learnerIds } } });
+    await tx.studentRegistration.deleteMany({ where: { learnerId: { in: learnerIds } } });
   }
+  await tx.familyRecord.deleteMany({ where: { centerId: center.id } });
   await tx.riskFlag.deleteMany({ where: { centerId: center.id } });
   await tx.auditLog.deleteMany({ where: { centerId: center.id } });
   if (sessionIds.length) {
@@ -706,6 +708,49 @@ async function main(): Promise<void> {
           enrolledOn,
           withdrawnOn: null,
         })),
+      });
+
+      // Invented family only. Two demo learners share one parent record, as
+      // siblings would on the MRLC form. Identity numbers are fake.
+      const demoFamilyId = uid(40);
+      await tx.familyRecord.create({
+        data: {
+          id: demoFamilyId,
+          centerId,
+          fatherName: "Father Example",
+          fatherAge: 42,
+          fatherNationality: "Example Nation",
+          motherName: "Mother Example",
+          motherAge: 39,
+          motherNationality: "Example Nation",
+          homeAddress: "Demo Street 1",
+        },
+      });
+      await tx.studentRegistration.createMany({
+        data: [
+          {
+            id: uid(41),
+            centerId,
+            learnerId: learnerProfileId(0),
+            familyId: demoFamilyId,
+            gender: "FEMALE",
+            dateOfBirth: dateOnly(2015, 3, 12),
+            nationality: "Example Nation",
+            siblingCount: 1,
+            unhcrNumber: "UNHCR-DEMO-001",
+          },
+          {
+            id: uid(42),
+            centerId,
+            learnerId: learnerProfileId(1),
+            familyId: demoFamilyId,
+            gender: "MALE",
+            dateOfBirth: dateOnly(2013, 7, 4),
+            nationality: "Example Nation",
+            siblingCount: 1,
+            passportNumber: "PASS-DEMO-002",
+          },
+        ],
       });
 
       const pdfKey = "private/demo/resources/alphabet-practice.pdf";

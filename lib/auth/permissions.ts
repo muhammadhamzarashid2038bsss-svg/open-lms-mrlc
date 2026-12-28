@@ -228,6 +228,15 @@ export function canManageCourse(actor: Actor, centerId: string): boolean {
   return actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId);
 }
 
+/// Registration holds family addresses and identity numbers. Only a director
+/// or admin may open those screens. Teachers and students cannot.
+export function canManageRegistration(actor: Actor, centerId?: string): boolean {
+  if (!activeActor(actor)) return false;
+  if (actor.role === "ADMIN") return centerId ? centerId.length > 0 : true;
+  if (actor.role !== "CENTER_DIRECTOR") return false;
+  return centerId ? sharesCenter(actor, centerId) : true;
+}
+
 export function canBrowseCourses(actor: Actor): boolean {
   if (!activeActor(actor)) return false;
   return actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR" || actor.role === "TEACHER";
