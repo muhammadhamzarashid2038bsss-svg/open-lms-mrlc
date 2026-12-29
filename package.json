@@ -20,6 +20,7 @@
     "db:migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
     "db:seed": "prisma db seed",
     "db:seed:mrlc": "tsx prisma/seed-mrlc-setup.ts",
+    "db:seed:mrlc-demo": "tsx prisma/seed-mrlc-recording-demo.ts",
     "db:seed:teachers": "tsx prisma/seed-extra-teachers.ts",
     "db:seed:risk-demo": "tsx prisma/seed-risk-demo.ts",
     "db:studio": "prisma studio"
