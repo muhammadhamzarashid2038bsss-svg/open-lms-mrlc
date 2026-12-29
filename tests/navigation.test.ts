@@ -29,6 +29,7 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/spreadsheet",
     "/classes",
     "/registration",
+    "/report-cards",
   ],
   TEACHER: ["/student", "/student/homework", "/director", "/director/check-ins", "/admin", "/audit", "/export", "/classes", "/registration"],
   CENTER_DIRECTOR: [
@@ -70,6 +71,7 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/handoff",
     "/spreadsheet",
     "/registration",
+    "/report-cards",
   ],
 };
 
@@ -99,6 +101,7 @@ describe("role navigation", () => {
       "My sections",
       "Attendance",
       "Gradebook",
+      "Report cards",
       "Spreadsheet tools",
       "Materials",
       "Save a grade or note",
@@ -121,6 +124,7 @@ describe("role navigation", () => {
       "Home",
       "Classes",
       "Registration",
+      "Report cards",
       "Groups",
       "Offerings",
       "People",
@@ -141,6 +145,7 @@ describe("role navigation", () => {
       ["Sections", "/admin#sections"],
       ["Classes", "/classes"],
       ["Registration", "/registration"],
+      ["Report cards", "/report-cards"],
       ["Groups", "/sections"],
       ["Courses", "/courses"],
       ["Offerings", "/offerings"],

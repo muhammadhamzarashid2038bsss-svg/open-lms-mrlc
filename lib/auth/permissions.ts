@@ -237,6 +237,15 @@ export function canManageRegistration(actor: Actor, centerId?: string): boolean 
   return centerId ? sharesCenter(actor, centerId) : true;
 }
 
+/// Report cards belong to the class teacher of that class, plus director and
+/// admin. A subject teacher who is not the class teacher cannot open them.
+/// Students cannot open them. The class-teacher check is done on the server
+/// with the current ClassTeacherAssignment, not with subject assignments.
+export function canOpenReportCards(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  return actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR" || actor.role === "ADMIN";
+}
+
 export function canBrowseCourses(actor: Actor): boolean {
   if (!activeActor(actor)) return false;
   return actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR" || actor.role === "TEACHER";

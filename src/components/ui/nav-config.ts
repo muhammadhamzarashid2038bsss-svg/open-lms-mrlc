@@ -53,6 +53,7 @@ const ICONS: Record<string, LucideIcon> = {
   groups: Users,
   classes: Users,
   registration: FileText,
+  "report-cards": GraduationCap,
   timetable: CalendarDays,
 };
 

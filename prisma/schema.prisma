@@ -312,6 +312,7 @@ model Center {
   guardianLinks      GuardianLink[]
   familyRecords      FamilyRecord[]
   studentRegistrations StudentRegistration[]
+  reportCards        ReportCard[]
 
   @@map("centers")
 }
@@ -426,6 +427,7 @@ model User {
   deviceHandoversReleased DeviceHandover[] @relation("DeviceHandoverReleasedBy")
   guardianLinks           GuardianLink[]   @relation("GuardianAccount")
   guardianLinksCreated    GuardianLink[]   @relation("GuardianCreatedBy")
+  reportCardsRecorded     ReportCard[]     @relation("ReportCardRecordedBy")
 
   @@unique([email])
   /// Lets a guardian link point at this account and its centre together.
@@ -463,6 +465,7 @@ model LearnerProfile {
   riskFlags           RiskFlag[]
   guardianLinks       GuardianLink[]
   registration        StudentRegistration?
+  reportCards         ReportCard[]
 
   @@unique([centerId, learnerCode])
   /// Lets a guardian link point at this learner and its centre together.
@@ -579,6 +582,56 @@ model StudentRegistration {
   @@map("student_registrations")
 }
 
+/// One student's report card for one class in one year. Marks live on
+/// ReportCardMark so a missing subject stays empty instead of becoming zero.
+/// Attendance is typed by hand until daily attendance fills this line.
+model ReportCard {
+  id               String   @id @default(uuid()) @db.Uuid
+  centerId         String   @db.Uuid
+  center           Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  sectionId        String   @db.Uuid
+  section          Section  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  learnerId        String   @db.Uuid
+  learner          LearnerProfile @relation(fields: [learnerId], references: [id], onDelete: Restrict)
+  academicYear     Int
+  term1Attendance  String?  @db.VarChar(40)
+  term2Attendance  String?  @db.VarChar(40)
+  term1Attitude    String?  @db.VarChar(80)
+  term2Attitude    String?  @db.VarChar(80)
+  term1Comments    String?  @db.VarChar(1000)
+  term2Comments    String?  @db.VarChar(1000)
+  extracurricular  String?  @db.VarChar(1000)
+  recordedById     String   @db.Uuid
+  recordedBy       User     @relation("ReportCardRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  marks ReportCardMark[]
+
+  @@unique([learnerId, sectionId, academicYear])
+  @@index([sectionId, academicYear])
+  @@index([centerId])
+  @@map("report_cards")
+}
+
+/// One subject row on a report card. Empty marks stay empty. Zero is a real
+/// mark a teacher typed, not a stand-in for a blank.
+model ReportCardMark {
+  id           String   @id @default(uuid()) @db.Uuid
+  reportCardId String   @db.Uuid
+  reportCard   ReportCard @relation(fields: [reportCardId], references: [id], onDelete: Restrict)
+  offeringId   String   @db.Uuid
+  offering     CourseOffering @relation(fields: [offeringId], references: [id], onDelete: Restrict)
+  term1Mark    Int?
+  term2Mark    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([reportCardId, offeringId])
+  @@index([offeringId])
+  @@map("report_card_marks")
+}
+
 /// A phone or laptop that syncs. Its id is the key inside a version vector.
 model Device {
   id             String    @id @db.Uuid
@@ -653,6 +706,7 @@ model Section {
   assignments     Assignment[]
   progressNotes   ProgressNote[]
   handoffReports  HandoffReport[]
+  reportCards     ReportCard[]
 
   @@unique([courseId, name])
   @@index([centerId])
@@ -685,6 +739,7 @@ model CourseOffering {
   progressNotes  ProgressNote[]
   handoffReports HandoffReport[]
   resources      Resource[]
+  reportCardMarks ReportCardMark[]
 
   @@unique([sectionId, courseId])
   @@index([courseId])

@@ -296,6 +296,8 @@ async function wipeDemo(tx: Prisma.TransactionClient): Promise<void> {
     await tx.learnerOptionalGender.deleteMany({ where: { learnerId: { in: learnerIds } } });
     await tx.learnerOptionalContact.deleteMany({ where: { learnerId: { in: learnerIds } } });
     await tx.studentRegistration.deleteMany({ where: { learnerId: { in: learnerIds } } });
+    await tx.reportCardMark.deleteMany({ where: { reportCard: { learnerId: { in: learnerIds } } } });
+    await tx.reportCard.deleteMany({ where: { learnerId: { in: learnerIds } } });
   }
   await tx.familyRecord.deleteMany({ where: { centerId: center.id } });
   await tx.riskFlag.deleteMany({ where: { centerId: center.id } });
