@@ -19,6 +19,7 @@ import { pageGuard } from "@/lib/auth/permissions";
 import { listReassignmentChoices, listUnstaffedSections } from "@/lib/data/handoff";
 import { managedSections } from "@/lib/lms/section-management";
 import { listAccounts } from "@/lib/data/records";
+import { DailyAttendanceHomeButton } from "@/components/daily-attendance-home";
 
 export const instant = false;
 
@@ -50,6 +51,7 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
         name={actor?.displayName ?? t("home.admin.fallbackName")}
         lede={t("home.admin.banner")}
       />
+      {actor ? <DailyAttendanceHomeButton actor={actor} /> : null}
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <WidgetCard tone={accountsTone} title={t("nav.admin.accounts")} icon={Users}>
           {accounts

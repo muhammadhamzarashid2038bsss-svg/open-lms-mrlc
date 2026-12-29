@@ -26,10 +26,11 @@ import {
 
 export const LOCAL_DB_NAME = "olr-local";
 /// Version 2 adds grade and note stores. Version 3 adds the homework file
-/// queue. Version 4 adds the note-view receipt queue. The upgrade only creates
-/// stores that are missing. It does not delete attendance, locks, handover
-/// notes, grades, files, or the old localStorage backup.
-export const LOCAL_DB_VERSION = 4;
+/// queue. Version 4 adds the note-view receipt queue. Version 5 adds the
+/// daily class register. The upgrade only creates stores that are missing.
+/// It does not delete attendance, locks, handover notes, grades, files, or
+/// the old localStorage backup.
+export const LOCAL_DB_VERSION = 5;
 /// The Day 7 copy row. It stays at 1 so a phone that already verified its
 /// queue is not treated as damaged after the database version moves to 2.
 export const LEGACY_META_SCHEMA = 1;
@@ -46,6 +47,7 @@ export const LOCAL_STORE_NAMES = [
   "recordCounters",
   "fileQueue",
   "noteViewEvents",
+  "dailySheets",
 ] as const;
 
 type StoreName = (typeof LOCAL_STORE_NAMES)[number];
@@ -123,6 +125,13 @@ const STORE_PLAN: StorePlan[] = [
     name: "noteViewEvents",
     options: { keyPath: "clientEventId" },
     indexes: [{ name: "byOwner", keyPath: ["centerId", "userId", "localDeviceId"] }],
+  },
+  // Daily class sheets stay out of the session attendance event store. One
+  // row is one class on one centre day. A later save replaces that row.
+  {
+    name: "dailySheets",
+    options: { keyPath: "id" },
+    indexes: [{ name: "byOwner", keyPath: ["centerId", "userId"] }],
   },
 ];
 

@@ -265,6 +265,15 @@ export function canRecordAttendance(actor: Actor, section: SectionScope): boolea
   return canManageTimetable(actor, section);
 }
 
+/// Daily class attendance is the class teacher's job. A director or admin
+/// may cover when that teacher is away. A subject teacher who is not the
+/// class teacher cannot take it. The class-teacher check is done with the
+/// current ClassTeacherAssignment.
+export function canOpenDailyAttendance(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  return actor.role === "TEACHER" || actor.role === "CENTER_DIRECTOR" || actor.role === "ADMIN";
+}
+
 // Grades and progress notes belong to the teacher assigned to that section now.
 // A director, an admin, or a learner is not given this job only because they
 // can sign in. Conflict review uses the same rule.

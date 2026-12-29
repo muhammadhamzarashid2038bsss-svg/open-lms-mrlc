@@ -12,6 +12,7 @@ import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
 import { pageGuard } from "@/lib/auth/permissions";
+import { DailyAttendanceHomeButton } from "@/components/daily-attendance-home";
 
 export const instant = false;
 
@@ -40,6 +41,7 @@ async function TeacherPageContent() {
         name={actor?.displayName ?? t("home.teacher.fallbackName")}
         lede={t("home.teacher.lede")}
       />
+      {actor ? <DailyAttendanceHomeButton actor={actor} /> : null}
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <WidgetCard tone={attendanceTone} title={t("nav.teacher.attendance")} icon={ClipboardCheck}>
           {t("home.teacher.attendanceBody")}

@@ -22,6 +22,7 @@ import { managedSections } from "@/lib/lms/section-management";
 import { listAccounts, readCenterSummary } from "@/lib/data/records";
 import { listGuardianDesk } from "@/lib/data/guardians";
 import { GuardianManager } from "@/components/guardian-manager";
+import { DailyAttendanceHomeButton } from "@/components/daily-attendance-home";
 
 export const instant = false;
 
@@ -58,6 +59,7 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
         lede={summary ? summary.name : t("home.director.onlyThisCenter")}
         chip={summary?.code}
       />
+      {actor ? <DailyAttendanceHomeButton actor={actor} /> : null}
       {summary ? (
         <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <WidgetCard tone={learnersTone} title={t("role.STUDENT")} icon={Users}>

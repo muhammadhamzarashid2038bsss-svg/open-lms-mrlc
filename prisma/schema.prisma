@@ -313,6 +313,7 @@ model Center {
   familyRecords      FamilyRecord[]
   studentRegistrations StudentRegistration[]
   reportCards        ReportCard[]
+  dailyAttendances   DailyClassAttendance[]
 
   @@map("centers")
 }
@@ -408,6 +409,7 @@ model User {
   resourcesCreated        Resource[]
   assignmentsCreated      Assignment[]
   attendanceRecorded      AttendanceRecord[]       @relation("AttendanceRecordedBy")
+  dailyAttendanceRecorded DailyClassAttendance[]   @relation("DailyAttendanceRecordedBy")
   gradesRecorded          GradeEntry[]             @relation("GradeRecordedBy")
   gradeVersionsRecorded   GradeEntryVersion[]      @relation("GradeVersionRecordedBy")
   progressNotes           ProgressNote[]           @relation("ProgressNoteAuthor")
@@ -466,6 +468,7 @@ model LearnerProfile {
   guardianLinks       GuardianLink[]
   registration        StudentRegistration?
   reportCards         ReportCard[]
+  dailyAttendanceMarks DailyClassAttendanceMark[]
 
   @@unique([centerId, learnerCode])
   /// Lets a guardian link point at this learner and its centre together.
@@ -645,6 +648,7 @@ model Device {
   updatedAt      DateTime  @updatedAt
 
   attendanceRecords    AttendanceRecord[]
+  dailyAttendances     DailyClassAttendance[]
   gradeEntries         GradeEntry[]
   gradeEntryVersions   GradeEntryVersion[]
   progressNotes        ProgressNote[]
@@ -707,6 +711,7 @@ model Section {
   progressNotes   ProgressNote[]
   handoffReports  HandoffReport[]
   reportCards     ReportCard[]
+  dailyAttendances DailyClassAttendance[]
 
   @@unique([courseId, name])
   @@index([centerId])
@@ -837,6 +842,50 @@ model ClassTeacherAssignment {
   @@index([teacherId, endsOn])
   @@index([sectionId, endsOn])
   @@map("class_teacher_assignments")
+}
+
+/// One class register for one calendar day. Saving again updates this row.
+/// The day is the centre clock (Malaysia for MRLC), not the phone clock.
+/// revision rises on each accepted save so a late older phone cannot overwrite
+/// a newer sheet.
+model DailyClassAttendance {
+  id               String   @id @default(uuid()) @db.Uuid
+  centerId         String   @db.Uuid
+  center           Center   @relation(fields: [centerId], references: [id], onDelete: Restrict)
+  sectionId        String   @db.Uuid
+  section          Section  @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  takenOn          DateTime @db.Date
+  revision         Int
+  lastClientSaveId String   @unique
+  recordedById     String   @db.Uuid
+  recordedBy       User     @relation("DailyAttendanceRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  deviceId         String?  @db.Uuid
+  device           Device?  @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  savedAt          DateTime
+  createdOffline   Boolean
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  marks DailyClassAttendanceMark[]
+
+  @@unique([sectionId, takenOn])
+  @@index([centerId, takenOn])
+  @@map("daily_class_attendance")
+}
+
+/// One student's mark on that day's class register. Present, Absent, Late, Excused.
+model DailyClassAttendanceMark {
+  id                String              @id @default(uuid()) @db.Uuid
+  dailyAttendanceId String              @db.Uuid
+  dailyAttendance   DailyClassAttendance @relation(fields: [dailyAttendanceId], references: [id], onDelete: Restrict)
+  learnerId         String              @db.Uuid
+  learner           LearnerProfile      @relation(fields: [learnerId], references: [id], onDelete: Restrict)
+  status            AttendanceStatus
+  reasonCode        AbsenceReasonCode?
+
+  @@unique([dailyAttendanceId, learnerId])
+  @@index([learnerId])
+  @@map("daily_class_attendance_marks")
 }
 
 model Resource {
