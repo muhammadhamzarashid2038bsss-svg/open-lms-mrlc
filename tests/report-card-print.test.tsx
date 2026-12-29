@@ -64,11 +64,12 @@ const card: ReportCardPrint = {
 };
 
 describe("report card print", () => {
-  it("prints cover, student information, marks, blank signatures, and an empty photo box", () => {
+  it("prints the two-page booklet with the student record, blank parent IDs, and empty photo box", () => {
     act(() => {
       root.render(<ReportCardPrintView card={card} /> as ReactNode);
     });
     const text = container.textContent ?? "";
+    expect(container.querySelectorAll(".sheet")).toHaveLength(2);
     expect(text).toContain("Photo");
     expect(text).toContain("Student Ada");
     expect(text).toContain("Demo Learning Center");
@@ -76,11 +77,30 @@ describe("report card print", () => {
     expect(text).toContain("Student information");
     expect(text).toContain("Father Example");
     expect(text).toContain("Choir");
-    expect(text).toContain("Parents' comments");
-    expect(text).toContain("Class teacher");
-    expect(text).toContain("Parent");
-    expect(text).toContain("Head teacher");
-    expect(text).toContain("Signature:");
-    expect(container.querySelector("img")).toBeNull();
+    expect(text).toContain("Reads well");
+    expect(text).toContain("Parents’ comments");
+    expect(text).toContain("Teacher’s name and signature");
+    expect(text).toContain("Parent’s name and signature");
+    expect(text).toContain("Head teacher, first term");
+    expect(text).toContain("Head teacher, second term");
+    expect(text).toContain("70");
+    expect(text).toContain("B");
+    const logo = container.querySelector("img");
+    const fallback = container.querySelector(".logo-fallback");
+    expect(Boolean(logo) || Boolean(fallback)).toBe(true);
+    if (logo) expect(logo.getAttribute("src")).toBe("/mrlc-logo.png");
+    if (fallback) expect(fallback.textContent).toBe("MRLC");
+  });
+
+  it("leaves the student UN ID line blank when the record has no number", () => {
+    act(() => {
+      root.render(<ReportCardPrintView card={{ ...card, unhcrNumber: "" }} /> as ReactNode);
+    });
+    const labels = Array.from(container.querySelectorAll("dt")).map((node) => node.textContent);
+    const values = Array.from(container.querySelectorAll("dd")).map((node) => node.textContent);
+    const idIndex = labels.lastIndexOf("UN ID no.");
+    expect(idIndex).toBeGreaterThan(-1);
+    expect(values[idIndex]).toBe("");
+    expect(container.textContent).not.toContain("UNHCR-DEMO-ADA");
   });
 });
