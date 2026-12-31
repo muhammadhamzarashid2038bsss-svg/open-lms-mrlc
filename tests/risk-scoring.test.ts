@@ -78,6 +78,8 @@ async function removeCenter(code: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT set_config('app.allow_demo_reset', 'on', true)`;
     await tx.attendanceRecord.deleteMany({ where: { session: inCenter } });
+    await tx.dailyClassAttendanceMark.deleteMany({ where: { dailyAttendance: { centerId } } });
+    await tx.dailyClassAttendance.deleteMany({ where: { centerId } });
     await tx.gradeEntryVersion.deleteMany({ where: { gradeEntry: { assignment: inCenter } } });
   });
   await prisma.$transaction(async (tx) => {
@@ -217,18 +219,24 @@ describe("director risk scoring", () => {
       select: { id: true },
     });
     ids.session = session.id;
-    await prisma.attendanceRecord.create({
+    await prisma.dailyClassAttendance.create({
       data: {
-        clientEventId: crypto.randomUUID(),
-        learnerId: ids.learner,
-        sessionId: session.id,
-        status: "ABSENT",
-        reasonCode: "FAMILY_CIRCUMSTANCES_NOT_RECORDED",
-        deviceId: ids.device,
+        centerId: center.id,
+        sectionId: section.id,
+        takenOn: new Date("2026-04-06T00:00:00.000Z"),
+        revision: 1,
+        lastClientSaveId: `risk-daily-${ids.learner}`,
         recordedById: ids.teacher,
-        recordedAt: new Date("2026-04-06T09:00:00.000Z"),
-        syncedAt: new Date("2026-04-06T09:05:00.000Z"),
+        deviceId: ids.device,
+        savedAt: new Date("2026-04-06T09:05:00.000Z"),
         createdOffline: false,
+        marks: {
+          create: {
+            learnerId: ids.learner,
+            status: "ABSENT",
+            reasonCode: "FAMILY_CIRCUMSTANCES_NOT_RECORDED",
+          },
+        },
       },
     });
     const assignment = await prisma.assignment.create({
@@ -337,7 +345,8 @@ describe("director risk scoring", () => {
     expect(calls[0]?.learner_code).toBe("LNR-D1501");
     expect(calls[0]?.thresholds).toEqual({ watch: 40, high: 70 });
     expect(calls[0]?.attendance[0]?.family_circumstances).toBe(true);
-    expect(calls[0]?.grades[0]?.points).toBe(0);
+    expect(calls[0]?.grades).toEqual([]);
+    expect(calls[0]?.assignments).toEqual({ expected: 0, missing: 0 });
     expect(Object.keys(calls[0] ?? {}).sort()).toEqual([
       "as_of",
       "assignments",

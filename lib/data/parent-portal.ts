@@ -2,13 +2,12 @@
 // This file does not query ProgressNote, ProgressNoteVersion, RiskFlag,
 // HandoffReport, or TransitionProfile. Those stay on the staff screens.
 import { cache } from "react";
-import { Prisma } from "../../generated/prisma/client";
 import { canOpenParentHome, type Actor } from "../auth/permissions";
 import { prisma } from "../db";
-import { compareAttendanceOrder, type AttendanceOrder } from "../lms/attendance";
 import { serverFileStatus } from "../lms/gradebook";
+import { listDailyRegisterDays } from "./daily-register";
 import { clockOfInstant, isUuid, localDateOfInstant, zonedDateTimeToUtc } from "../lms/timetable";
-import { chooseNextMeeting, classDayBucket, familyWorkItems, formatFamilyClock, formatFamilyDate, formatFamilyMonth, formatFamilyRange, partitionFamilyWork } from "../lms/parent-view";
+import { chooseNextMeeting, classDayBucket, familyWorkItems, formatFamilyClock, formatFamilyDate, formatFamilyMonth, formatFamilyRange } from "../lms/parent-view";
 import type { Locale } from "../i18n/locale";
 import { writeAuditEvent } from "./audit";
 import { guardianStoreMissing } from "./guardians";
@@ -111,10 +110,6 @@ type ChildContext = {
   subjects: string[];
   sectionIds: string[];
 };
-
-function pointsText(value: Prisma.Decimal | string | number): string {
-  return new Prisma.Decimal(value).toFixed(2);
-}
 
 function whenLabel(instant: Date, timeZone: string, locale: Locale): string {
   const day = localDateOfInstant(instant, timeZone);
@@ -288,10 +283,6 @@ async function workCounts(centerId: string, learnerIds: string[]): Promise<Map<s
           offerings: { where: { active: true }, select: { course: { select: { title: true } } } },
         },
       },
-      gradeEntries: {
-        where: { learnerId: { in: unique } },
-        select: { id: true, learnerId: true, points: true },
-      },
       submissions: {
         where: { learnerId: { in: unique } },
         orderBy: { updatedAt: "desc" },
@@ -299,57 +290,34 @@ async function workCounts(centerId: string, learnerIds: string[]): Promise<Map<s
       },
     },
   });
-  const gradeIds = assignments.flatMap((assignment) => assignment.gradeEntries.map((grade) => grade.id));
-  const open = gradeIds.length
-    ? await prisma.syncConflict.findMany({
-        where: { state: "OPEN", gradeEntryId: { in: gradeIds } },
-        select: { gradeEntryId: true },
-      })
-    : [];
-  const openIds = new Set(open.map((row) => row.gradeEntryId).filter((id): id is string => id !== null));
   const byLearner = new Map<string, ReturnType<typeof familyWorkItems>>();
   for (const learnerId of unique) byLearner.set(learnerId, []);
   for (const assignment of assignments) {
-    const subject = assignment.section.offerings[0]?.course.title ?? assignment.section.name;
     const homework = assignment.kind === "DIGITAL" || assignment.kind === "BOTH";
+    if (!homework) continue;
     for (const enrollment of assignment.section.enrollments) {
-      const grade = assignment.gradeEntries.find((entry) => entry.learnerId === enrollment.learnerId) ?? null;
       const submission = assignment.submissions.find((entry) => entry.learnerId === enrollment.learnerId) ?? null;
-      const state = !grade ? "ungraded" : openIds.has(grade.id) ? "unavailable" : "graded";
       const items = byLearner.get(enrollment.learnerId);
       if (!items) continue;
+      // Gradebook is hidden. Home counts follow homework only, so a missing
+      // mark is not shown as work waiting to be marked.
       items.push(
-        ...familyWorkItems(
-          [
-            {
-              assignmentId: assignment.id,
-              title: assignment.title,
-              subject,
-              maxPoints: pointsText(assignment.maxPoints),
-              state,
-              points: grade && state === "graded" ? pointsText(grade.points) : null,
-            },
-          ],
-          homework
-            ? [
-                {
-                  assignmentId: assignment.id,
-                  title: assignment.title,
-                  dueLabel: null,
-                  received: serverFileStatus(submission?.uploadState ?? null) === "submitted",
-                },
-              ]
-            : [],
-        ),
+        ...familyWorkItems([], [
+          {
+            assignmentId: assignment.id,
+            title: assignment.title,
+            dueLabel: null,
+            received: serverFileStatus(submission?.uploadState ?? null) === "submitted",
+          },
+        ]),
       );
     }
   }
   for (const [learnerId, items] of byLearner) {
-    const groups = partitionFamilyWork(items);
     counts.set(learnerId, {
       homeworkTotal: items.filter((item) => item.handedIn !== null).length,
       homeworkHandedIn: items.filter((item) => item.handedIn === true).length,
-      waitingCount: groups.waiting.length,
+      waitingCount: 0,
     });
   }
   return counts;
@@ -469,9 +437,8 @@ async function readParentChildOnce(actor: Actor, linkId: string, locale: Locale 
   }
 
   const now = new Date();
-  const [attendance, grades, homework, classes] = await Promise.all([
+  const [attendance, homework, classes] = await Promise.all([
     attendanceFor(child, now, locale),
-    gradesFor(child),
     homeworkFor(child, locale),
     classesFor(child, now, locale),
   ]);
@@ -484,7 +451,9 @@ async function readParentChildOnce(actor: Actor, linkId: string, locale: Locale 
     groups: child.groups,
     subjects: child.subjects,
     attendance,
-    grades,
+    // Gradebook is hidden. The Work card shows homework only, so a missing
+    // mark is not shown as unfinished gradebook work.
+    grades: [],
     homework,
     classes,
   };
@@ -496,109 +465,38 @@ async function readParentChildOnce(actor: Actor, linkId: string, locale: Locale 
 export const readParentChild = cache(readParentChildOnce);
 
 async function attendanceFor(child: ChildContext, now: Date, locale: Locale): Promise<ParentAttendanceRow[]> {
-  // These rows are marks that were saved. A scheduled class with no row is
-  // not counted, and it is not treated as an absence.
-  const rows = await prisma.attendanceRecord.findMany({
-    where: {
-      learnerId: child.learnerId,
-      session: { section: { centerId: child.centerId } },
-    },
-    select: {
-      sessionId: true,
-      status: true,
-      receiptOrder: true,
-      syncedAt: true,
-      createdAt: true,
-      clientEventId: true,
-      session: {
-        select: {
-          startsAt: true,
-          section: { select: { name: true } },
-          offering: { select: { course: { select: { title: true } } } },
+  // Only days with a saved class register are shown. A day with no register
+  // is not treated as an absence.
+  const days = await listDailyRegisterDays({
+    centerId: child.centerId,
+    sectionIds: child.sectionIds,
+    learnerId: child.learnerId,
+  });
+  const sections = await prisma.section.findMany({
+    where: { id: { in: child.sectionIds }, centerId: child.centerId },
+    select: { id: true, name: true },
+  });
+  const names = new Map(sections.map((section) => [section.id, section.name]));
+  return [...days]
+    .sort((left, right) => right.takenOn.localeCompare(left.takenOn) || right.id.localeCompare(left.id))
+    .flatMap((day) => {
+      const mark = day.marks[0];
+      if (!mark) return [];
+      const startsAt = new Date(`${day.takenOn}T12:00:00.000Z`);
+      const labels = meetingLabels(startsAt, startsAt, child.timeZone, now, locale);
+      const group = names.get(day.sectionId) ?? "";
+      return [
+        {
+          sessionId: day.id,
+          when: labels.dateLabel,
+          dateLabel: labels.dateLabel,
+          monthLabel: labels.monthLabel,
+          subject: group,
+          group,
+          status: mark.status,
         },
-      },
-    },
-  });
-  const latest = new Map<string, (typeof rows)[number]>();
-  for (const row of rows) {
-    const previous = latest.get(row.sessionId);
-    if (!previous || compareAttendanceOrder(orderOf(row), orderOf(previous)) > 0) latest.set(row.sessionId, row);
-  }
-  return [...latest.values()]
-    .sort((left, right) => right.session.startsAt.getTime() - left.session.startsAt.getTime())
-    .map((row) => {
-      const labels = meetingLabels(row.session.startsAt, row.session.startsAt, child.timeZone, now, locale);
-      return {
-        sessionId: row.sessionId,
-        when: labels.dateLabel,
-        dateLabel: labels.dateLabel,
-        monthLabel: labels.monthLabel,
-        subject: row.session.offering?.course.title ?? row.session.section.name,
-        group: row.session.section.name,
-        status: row.status,
-      };
+      ];
     });
-}
-
-function orderOf(row: {
-  receiptOrder: bigint | null;
-  syncedAt: Date;
-  createdAt: Date;
-  clientEventId: string;
-}): AttendanceOrder {
-  return row;
-}
-
-async function gradesFor(child: ChildContext): Promise<ParentGradeRow[]> {
-  // Assignments this learner is enrolled for, in this centre only.
-  // The comment on a mark stays in the database and is not selected.
-  const assignments = await prisma.assignment.findMany({
-    where: {
-      section: {
-        centerId: child.centerId,
-        enrollments: { some: { learnerId: child.learnerId, status: "ACTIVE" } },
-      },
-    },
-    orderBy: { title: "asc" },
-    select: {
-      id: true,
-      title: true,
-      maxPoints: true,
-      offering: { select: { course: { select: { title: true } } } },
-      section: { select: { name: true } },
-      gradeEntries: {
-        where: { learnerId: child.learnerId },
-        select: { id: true, points: true },
-      },
-    },
-  });
-  const ids = assignments.flatMap((assignment) => assignment.gradeEntries.map((grade) => grade.id));
-  const open = ids.length
-    ? await prisma.syncConflict.findMany({
-        where: { state: "OPEN", gradeEntryId: { in: ids } },
-        select: { gradeEntryId: true },
-      })
-    : [];
-  const openIds = new Set(open.map((row) => row.gradeEntryId).filter((id): id is string => id !== null));
-  return assignments.map((assignment) => {
-    const grade = assignment.gradeEntries[0] ?? null;
-    const subject = assignment.offering?.course.title ?? assignment.section.name;
-    const maxPoints = pointsText(assignment.maxPoints);
-    if (!grade) {
-      return { assignmentId: assignment.id, title: assignment.title, subject, maxPoints, state: "ungraded", points: null };
-    }
-    if (openIds.has(grade.id)) {
-      return { assignmentId: assignment.id, title: assignment.title, subject, maxPoints, state: "unavailable", points: null };
-    }
-    return {
-      assignmentId: assignment.id,
-      title: assignment.title,
-      subject,
-      maxPoints,
-      state: "graded",
-      points: pointsText(grade.points),
-    };
-  });
 }
 
 async function homeworkFor(child: ChildContext, locale: Locale): Promise<ParentHomeworkRow[]> {

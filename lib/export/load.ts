@@ -4,8 +4,8 @@
 // this. A phone number is never selected, even when the center collects one.
 
 import { Prisma } from "../../generated/prisma/client";
-import { compareAttendanceOrder } from "../lms/attendance";
 import { formatCivilDate, localDateOfInstant } from "../lms/timetable";
+import { isoDateFromDb } from "../lms/daily-attendance";
 import type { AgeBandName, ExportFacts, GenderName } from "./types";
 
 type Tx = Prisma.TransactionClient;
@@ -29,28 +29,17 @@ export async function loadExportFacts(
     where: { learner: { centerId: input.centerId } },
     select: { learnerId: true, sectionId: true, status: true, enrolledOn: true, withdrawnOn: true, completedOn: true },
   });
-  const sessions = await tx.classSession.findMany({
-    // A learner group can exist before a subject is linked. Centre ownership
-    // is the section's own centre, so those meetings stay in the grant numbers.
-    where: { section: { centerId: input.centerId } },
-    select: { id: true, sectionId: true, offeringId: true, startsAt: true, status: true },
+  // Grant numbers use saved daily class registers. A day with no register is
+  // left out, so a missing sheet is not counted as an absence.
+  const registers = await tx.dailyClassAttendance.findMany({
+    where: { centerId: input.centerId },
+    select: {
+      id: true,
+      sectionId: true,
+      takenOn: true,
+      marks: { select: { learnerId: true, status: true } },
+    },
   });
-  const sessionIds = sessions.map((session) => session.id);
-  const attendance = sessionIds.length
-    ? await tx.attendanceRecord.findMany({
-        where: { sessionId: { in: sessionIds } },
-        select: {
-          id: true,
-          learnerId: true,
-          sessionId: true,
-          status: true,
-          syncedAt: true,
-          createdAt: true,
-          clientEventId: true,
-          receiptOrder: true,
-        },
-      })
-    : [];
   const assignments = await tx.assignment.findMany({
     where: { section: { centerId: input.centerId } },
     select: { id: true, sectionId: true, offeringId: true, kind: true, dueAt: true, maxPoints: true },
@@ -76,7 +65,6 @@ export async function loadExportFacts(
       })
     : [];
 
-  const currentMark = latestAttendance(attendance);
   const openGradeIds = new Set(openConflicts.map((conflict) => conflict.gradeEntryId).filter((id): id is string => id !== null));
   const settled = new Set(
     grades.filter((grade) => !openGradeIds.has(grade.id)).map((grade) => pair(grade.assignmentId, grade.learnerId)),
@@ -84,23 +72,22 @@ export async function loadExportFacts(
   const stored = latestStoredFiles(submissions);
 
   const classes: Array<ExportFacts["classes"][number]> = [];
-  for (const session of sessions) {
-    const local = localDateOfInstant(session.startsAt, input.timeZone);
-    if (!local) return { ok: false, message: INVALID };
-    const sessionOn = formatCivilDate(local);
-    const occurred = session.startsAt.getTime() <= input.now.getTime();
+  for (const register of registers) {
+    const sessionOn = isoDateFromDb(register.takenOn);
+    const marks = new Map(register.marks.map((mark) => [mark.learnerId, mark.status]));
     for (const enrollment of enrollments) {
-      if (enrollment.sectionId !== session.sectionId) continue;
+      if (enrollment.sectionId !== register.sectionId) continue;
       const profile = byId.get(enrollment.learnerId);
       if (!profile) return { ok: false, message: INVALID };
-      const mark = currentMark.get(pair(session.id, enrollment.learnerId)) ?? null;
+      const raw = marks.get(enrollment.learnerId) ?? null;
+      const mark = raw === "PRESENT" || raw === "ABSENT" || raw === "LATE" || raw === "EXCUSED" ? raw : null;
       classes.push({
-        sessionKey: session.id,
-        sectionKey: session.sectionId,
+        sessionKey: register.id,
+        sectionKey: register.sectionId,
         learnerCode: profile.learnerCode,
         sessionOn,
-        sessionStatus: session.status,
-        occurred,
+        sessionStatus: "HELD",
+        occurred: true,
         mark,
       });
     }
@@ -183,38 +170,6 @@ async function loadProfiles(tx: Tx, centerId: string, genderEnabled: boolean): P
     select: { id: true, learnerCode: true, ageBand: true },
   });
   return rows.map((row) => ({ id: row.id, learnerCode: row.learnerCode, ageBand: row.ageBand, gender: null }));
-}
-
-function latestAttendance(
-  rows: readonly {
-    id: string;
-    learnerId: string;
-    sessionId: string;
-    status: ExportFacts["classes"][number]["mark"] & string;
-    syncedAt: Date;
-    createdAt: Date;
-    clientEventId: string;
-    receiptOrder: bigint | null;
-  }[],
-): Map<string, NonNullable<ExportFacts["classes"][number]["mark"]>> {
-  const best = new Map<string, (typeof rows)[number]>();
-  for (const row of rows) {
-    const key = pair(row.sessionId, row.learnerId);
-    const current = best.get(key);
-    if (!current || laterAttendance(row, current)) best.set(key, row);
-  }
-  const marks = new Map<string, NonNullable<ExportFacts["classes"][number]["mark"]>>();
-  for (const [key, row] of best) {
-    if (row.status) marks.set(key, row.status);
-  }
-  return marks;
-}
-
-function laterAttendance(
-  candidate: { syncedAt: Date; createdAt: Date; clientEventId: string; receiptOrder: bigint | null },
-  current: { syncedAt: Date; createdAt: Date; clientEventId: string; receiptOrder: bigint | null },
-): boolean {
-  return compareAttendanceOrder(candidate, current) > 0;
 }
 
 function latestStoredFiles(

@@ -55,16 +55,12 @@ describe("import screen", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 
-  it("tells a teacher that roster and gradebook imports are not theirs to run", () => {
+  it("tells a teacher that roster import is not theirs to run, and hides gradebook import", () => {
     render(<SpreadsheetImport role="TEACHER" offerings={[{ id: "offering-1", label: "English — Morning" }]} />);
     const select = container.querySelector("select");
     expect(select).not.toBeNull();
-    act(() => {
-      const element = select as HTMLSelectElement;
-      element.value = "gradebook";
-      element.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(container.textContent).toContain("Gradebook import is not available");
+    expect([...(select as HTMLSelectElement).options].map((option) => option.value)).toEqual(["attendance", "roster"]);
+    expect(container.textContent).not.toContain("Gradebook");
     act(() => {
       const element = container.querySelector("select") as HTMLSelectElement;
       element.value = "roster";

@@ -51,22 +51,17 @@ describe("teacher subject destinations", () => {
     expect(container.querySelector("a[href='/sections/section-morning/timetable?offeringId=offering-english']")?.textContent).toBe(
       "Timetable",
     );
-    expect(container.querySelector("a[href='/teacher/offerings/offering-english/gradebook']")?.textContent).toBe("Gradebook");
+    expect(container.querySelector("a[href='/teacher/offerings/offering-english/gradebook']")).toBeNull();
     expect(container.querySelector("a[href='/teacher/offerings/offering-english/performance']")?.textContent).toBe(
       "Performance",
     );
   });
 
-  it("links attendance to that subject's timetable", () => {
+  it("does not offer subject attendance or the gradebook", () => {
     renderList("attendance");
-    const links = [...container.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
-    expect(links).toEqual([["Take attendance", "/sections/section-morning/timetable?offeringId=offering-english"]]);
-  });
-
-  it("links a gradebook card to that subject's gradebook", () => {
+    expect(container.querySelectorAll("a")).toHaveLength(0);
     renderList("gradebook");
-    const links = [...container.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href")]);
-    expect(links).toEqual([["Open gradebook", "/teacher/offerings/offering-english/gradebook"]]);
+    expect(container.querySelectorAll("a")).toHaveLength(0);
   });
 
   it("tells a teacher with no subjects, and shows no actions", () => {

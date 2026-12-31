@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useT } from "@/components/i18n/locale-provider";
-import { GRADEBOOK_IMPORT_BLOCK } from "@/lib/spreadsheet/import-messages";
 import type { ImportPreview } from "@/lib/spreadsheet/import-plan";
 import { ImportResult } from "./spreadsheet-import-result";
 import { buttonClass, inputClass, labelClass, secondaryButtonClass } from "./ui";
@@ -17,7 +16,7 @@ export function SpreadsheetImport({
   offerings: readonly Choice[];
 }) {
   const t = useT();
-  const [kind, setKind] = useState<"roster" | "attendance" | "gradebook">("attendance");
+  const [kind, setKind] = useState<"roster" | "attendance">("attendance");
   const [offering, setOffering] = useState(offerings[0]?.id ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -27,7 +26,7 @@ export function SpreadsheetImport({
   const [busy, setBusy] = useState(false);
   const rosterBlocked = role !== "CENTER_DIRECTOR";
   const noSubject = kind === "attendance" && offerings.length === 0;
-  const blocked = kind === "gradebook" || (kind === "roster" && rosterBlocked) || noSubject;
+  const blocked = (kind === "roster" && rosterBlocked) || noSubject;
 
   async function send(path: string, confirmed: boolean) {
     if (!file) {
@@ -77,7 +76,7 @@ export function SpreadsheetImport({
           value={kind}
           onChange={(event) => {
             const next = event.target.value;
-            if (next === "roster" || next === "attendance" || next === "gradebook") {
+            if (next === "roster" || next === "attendance") {
               setKind(next);
               setPreview(null);
               setSummary(null);
@@ -88,10 +87,8 @@ export function SpreadsheetImport({
         >
           <option value="attendance">{t("sheet.attendance")}</option>
           <option value="roster">{t("sheet.roster")}</option>
-          <option value="gradebook">{t("sheet.gradebook")}</option>
         </select>
       </label>
-      {kind === "gradebook" ? <p className="max-w-prose text-base text-ink">{GRADEBOOK_IMPORT_BLOCK}</p> : null}
       {kind === "roster" && rosterBlocked ? (
           <p className="max-w-prose text-base text-ink">{t("sheet.teacherRosterBlock")}</p>
       ) : null}

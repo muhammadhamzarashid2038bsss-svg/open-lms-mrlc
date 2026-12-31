@@ -8,14 +8,13 @@ import type { Actor } from "../auth/permissions";
 import { canManageCenterRisk, canViewRiskSuggestions } from "../auth/permissions";
 import { prisma } from "../db";
 import { formatCivilDate, formatShortDate, isValidTimeZone, localDateOfInstant, parseIsoDate } from "../lms/timetable";
+import { dailyDayStartsAt, listDailyRegisterDays } from "./daily-register";
 import { scoreLearner, scoreAgreesWithThresholds, RiskServiceError, type ParsedScore } from "../risk/client";
 import {
   buildScoreRequest,
-  type RiskAssignmentKind,
   type RiskAttendanceStatus,
   type RiskEnrollmentWindow,
   type RiskSessionStatus,
-  type RiskUploadState,
   type ScoreRequest,
 } from "../risk/payload";
 import {
@@ -491,95 +490,59 @@ function isUnique(error: unknown): boolean {
 async function loadProfiles(centerId: string): Promise<
   { learnerId: string; learnerCode: string; enrollments: RiskEnrollmentWindow[] }[]
 > {
-  const profiles = await prisma.learnerProfile.findMany({
-    where: { centerId },
-    select: {
-      id: true,
-      learnerCode: true,
-      enrollments: {
-        select: {
-          enrolledOn: true,
-          withdrawnOn: true,
-          section: {
-            select: {
-              sessions: { select: { id: true, startsAt: true, status: true } },
-              assignments: { select: { id: true, kind: true, dueAt: true, maxPoints: true } },
-            },
+  const [profiles, registers] = await Promise.all([
+    prisma.learnerProfile.findMany({
+      where: { centerId },
+      select: {
+        id: true,
+        learnerCode: true,
+        enrollments: {
+          select: {
+            enrolledOn: true,
+            withdrawnOn: true,
+            sectionId: true,
           },
         },
       },
-      attendanceRecords: {
-        select: {
-          id: true,
-          sessionId: true,
-          status: true,
-          reasonCode: true,
-          syncedAt: true,
-          createdAt: true,
-          clientEventId: true,
-          receiptOrder: true,
-        },
-      },
-      gradeEntries: {
-        select: {
-          id: true,
-          assignmentId: true,
-          points: true,
-          conflicts: { where: { state: "OPEN" }, select: { id: true } },
-        },
-      },
-      submissions: { select: { id: true, assignmentId: true, uploadState: true, updatedAt: true } },
-    },
-    orderBy: { learnerCode: "asc" },
-  });
+      orderBy: { learnerCode: "asc" },
+    }),
+    listDailyRegisterDays({ centerId }),
+  ]);
+  const daysBySection = new Map<string, typeof registers>();
+  for (const day of registers) {
+    const list = daysBySection.get(day.sectionId) ?? [];
+    list.push(day);
+    daysBySection.set(day.sectionId, list);
+  }
   return profiles.map((profile) => ({
     learnerId: profile.id,
     learnerCode: profile.learnerCode,
     enrollments: profile.enrollments.map((enrollment) => {
-      const sessionIds = new Set(enrollment.section.sessions.map((session) => session.id));
-      const assignmentIds = new Set(enrollment.section.assignments.map((assignment) => assignment.id));
+      const days = daysBySection.get(enrollment.sectionId) ?? [];
       return {
         enrolledOn: enrollment.enrolledOn,
         withdrawnOn: enrollment.withdrawnOn,
-        sessions: enrollment.section.sessions.map((session) => ({
-          id: session.id,
-          startsAt: session.startsAt,
-          status: session.status as RiskSessionStatus,
+        sessions: days.map((day) => ({
+          id: day.id,
+          startsAt: dailyDayStartsAt(day.takenOn),
+          status: "HELD" as RiskSessionStatus,
         })),
-        attendance: profile.attendanceRecords
-          .filter((event) => sessionIds.has(event.sessionId))
-          .map((event) => ({
-            id: event.id,
-            sessionId: event.sessionId,
-            status: event.status as RiskAttendanceStatus,
-            reasonCode: event.reasonCode,
-            syncedAt: event.syncedAt,
-            createdAt: event.createdAt,
-            clientEventId: event.clientEventId,
-            receiptOrder: event.receiptOrder,
-          })),
-        assignments: enrollment.section.assignments.map((assignment) => ({
-          id: assignment.id,
-          kind: assignment.kind as RiskAssignmentKind,
-          dueAt: assignment.dueAt,
-          maxPoints: assignment.maxPoints.toString(),
-        })),
-        grades: profile.gradeEntries
-          .filter((grade) => assignmentIds.has(grade.assignmentId))
-          .map((grade) => ({
-            id: grade.id,
-            assignmentId: grade.assignmentId,
-            points: grade.points.toString(),
-            openConflict: grade.conflicts.length > 0,
-          })),
-        submissions: profile.submissions
-          .filter((submission) => assignmentIds.has(submission.assignmentId))
-          .map((submission) => ({
-            id: submission.id,
-            assignmentId: submission.assignmentId,
-            uploadState: submission.uploadState as RiskUploadState,
-            updatedAt: submission.updatedAt,
-          })),
+        attendance: days.flatMap((day) =>
+          day.marks
+            .filter((mark) => mark.learnerId === profile.id)
+            .map((mark) => ({
+              id: mark.id,
+              sessionId: day.id,
+              status: mark.status as RiskAttendanceStatus,
+              reasonCode: mark.reasonCode,
+              syncedAt: day.savedAt,
+              createdAt: day.savedAt,
+            })),
+        ),
+        // Gradebook is hidden. Check-ins must not use missing marks or grade trends.
+        assignments: [],
+        grades: [],
+        submissions: [],
       };
     }),
   }));

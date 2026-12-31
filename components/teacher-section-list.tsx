@@ -45,28 +45,12 @@ export function TeacherSectionList({
               <Link className={secondaryButtonClass} href={timetableHref(offering)}>
                 {t("list.timetable")}
               </Link>
-              <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
-                {t("list.gradebook")}
-              </Link>
               <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/performance`}>
                 {t("list.performance")}
               </Link>
             </div>
           ) : null}
-          {mode === "attendance" ? (
-            <div className="mt-3">
-              <Link className={buttonClass} href={timetableHref(offering)}>
-                {t("list.takeAttendance")}
-              </Link>
-            </div>
-          ) : null}
-          {mode === "gradebook" ? (
-            <div className="mt-3">
-              <Link className={buttonClass} href={`/teacher/offerings/${offering.id}/gradebook`}>
-                {t("list.openGradebook")}
-              </Link>
-            </div>
-          ) : null}
+          {mode === "attendance" || mode === "gradebook" ? null : null}
         </li>
       ))}
     </ul>

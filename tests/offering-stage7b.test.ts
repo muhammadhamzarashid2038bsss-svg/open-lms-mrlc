@@ -510,7 +510,6 @@ describe("offering handoff, staffing, timetable links, and learner subjects", ()
     });
     expect(english.status).toBe("saved");
     if (english.status !== "saved") return;
-    ids.englishReport = english.reportId;
     const mathsStill = await prisma.offeringTeacher.findFirstOrThrow({
       where: { offeringId: ids.mathsOffering, teacherId: ids.teacherA },
     });
@@ -520,22 +519,7 @@ describe("offering handoff, staffing, timetable links, and learner subjects", ()
       where: { offeringId: ids.englishOffering, teacherId: ids.teacherA, endsOn: { not: null } },
     });
     expect(englishEnded.accessClosed).toBe(false);
-    const report = await prisma.handoffReport.findUniqueOrThrow({ where: { id: english.reportId } });
-    expect(report.offeringId).toBe(ids.englishOffering);
-    const packed = JSON.stringify(await prisma.transitionProfile.findMany({
-      where: { handoffReportId: english.reportId },
-      include: { notes: true },
-    }));
-    expect(packed).not.toContain(ids.mathsNote);
-    expect(packed).not.toContain("maths private note");
-    expect(packed).not.toContain("maths private mark");
-    const profile = await prisma.transitionProfile.findFirstOrThrow({
-      where: { handoffReportId: english.reportId, learnerId: ids.learner },
-      include: { notes: true },
-    });
-    expect(profile.gradeSettledCount).toBe(1);
-    expect(profile.notes.map((note) => note.progressNoteId)).toEqual([ids.englishNote]);
-    expect(profile.skillGaps).toEqual(["READING"]);
+    expect(await prisma.handoffReport.count({ where: { offeringId: ids.englishOffering, reason: "SECTION_REASSIGNED" } })).toBe(0);
     const maths = await reassignSectionTeacher(lead, {
       offeringId: ids.mathsOffering,
       outgoingTeacherId: ids.teacherA,
@@ -543,11 +527,7 @@ describe("offering handoff, staffing, timetable links, and learner subjects", ()
     });
     expect(maths.status).toBe("saved");
     if (maths.status !== "saved") return;
-    const second = await prisma.handoffReport.findUniqueOrThrow({ where: { id: maths.reportId } });
-    expect(second.offeringId).toBe(ids.mathsOffering);
-    expect(second.id).not.toBe(english.reportId);
-    const englishAgain = await prisma.handoffReport.findUniqueOrThrow({ where: { id: english.reportId } });
-    expect(englishAgain.offeringId).toBe(ids.englishOffering);
+    expect(await prisma.handoffReport.count({ where: { offeringId: ids.mathsOffering, reason: "SECTION_REASSIGNED" } })).toBe(0);
   });
 
   it("does not invent an offering for an old section-wide pack, and hides that pack from a teacher", async () => {

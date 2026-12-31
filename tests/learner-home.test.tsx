@@ -52,7 +52,6 @@ function renderHome(sections: LearnerSectionSummary[] = [withFiles, withoutFiles
       <LearnerHome
         learnerCode="LNR-0001"
         attendanceCount={4}
-        gradeCount={1}
         sections={sections}
       />,
     );
@@ -90,7 +89,7 @@ describe("learner home", () => {
     expect(homework?.textContent).toBe("Homework files");
     expect(container.querySelector("#sections")?.contains(homework ?? null)).toBe(false);
     expect(container.textContent).toContain("4 attendance marks");
-    expect(container.textContent).toContain("1 grade");
+    expect(container.textContent).not.toContain("1 grade");
     expect(container.textContent).toContain("These numbers are not a score.");
     expect(container.textContent).not.toContain("Learner code");
     expect(container.textContent).not.toContain("LNR-0001");

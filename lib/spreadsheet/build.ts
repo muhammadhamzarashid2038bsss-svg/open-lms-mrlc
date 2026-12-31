@@ -56,7 +56,7 @@ export const ROSTER_SCOPE =
   "Every enrolment in this group is included, including withdrawn and completed. The course is the subject you selected. Other subjects, addresses, birth dates, phone numbers, risk flags, and notes are not included.";
 
 export const ATTENDANCE_SCOPE =
-  "Classes for this subject between these dates, using the centre clock. Cancelled classes appear only when a mark was already saved. Learners are those whose enrolment covers that date, plus anyone with a saved mark. A withdrawn or completed enrolment with no stored end date stays in the list. No mark is shown as Not recorded. Only the latest mark is used. Absence reasons and staff comments are not included.";
+  "Saved daily class registers between these dates, using the centre clock. A day with no saved register is left out. Learners are those whose enrolment covers that date, plus anyone with a saved mark. A withdrawn or completed enrolment with no stored end date stays in the list. No mark is shown as Not recorded. Absence reasons and staff comments are not included.";
 
 export const GRADEBOOK_SCOPE =
   "Every enrolment is listed for every assignment in this subject. A saved mark for someone who is no longer enrolled is still listed. An empty mark is Ungraded. Academic comments are not included.";

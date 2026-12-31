@@ -23,14 +23,18 @@ export function suggestionSummary(reasons: string[]): string {
   for (const reason of reasons) {
     const absence = /weighs ([0-9]+(?:\.[0-9]+)?)/.exec(reason);
     if (absence?.[1]) parts.push(`Absence run ${absence[1]}`);
-    const missing = /(\d+) of (\d+) expected assignments have no work/.exec(reason);
-    if (missing?.[1] && missing[2]) parts.push(`${missing[1]} of ${missing[2]} files missing`);
-    const grades = /earliest grades is ([0-9]+(?:\.[0-9]+)?) and the middle of the three latest grades is ([0-9]+(?:\.[0-9]+)?)/.exec(
-      reason,
-    );
-    if (grades?.[1] && grades[2]) parts.push(`Grades from ${grades[1]} to ${grades[2]}`);
+    // Gradebook is hidden. Older stored reasons about missing marks or grade
+    // trends are left out so a check-in card does not show them.
   }
   return parts.join(". ");
+}
+
+export function visibleCheckInReasons(reasons: string[]): string[] {
+  return reasons.filter(
+    (reason) =>
+      !/expected assignments have no work/.test(reason) &&
+      !/earliest grades is/.test(reason),
+  );
 }
 
 export function scoreNumber(scoreLabel: string): number | null {

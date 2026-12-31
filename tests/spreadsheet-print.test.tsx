@@ -129,18 +129,16 @@ describe("spreadsheet tools", () => {
     render(<SpreadsheetTools offerings={offerings} error={null} />);
     expect(container.querySelector("#roster")).not.toBeNull();
     expect(container.querySelector("#attendance")).not.toBeNull();
-    expect(container.querySelector("#gradebook")).not.toBeNull();
+    expect(container.querySelector("#gradebook")).toBeNull();
     expect(container.textContent).toContain("Learner roster");
     expect(container.textContent).toContain("Attendance records");
-    expect(container.textContent).toContain("Gradebook");
+    expect(container.textContent).not.toContain("Gradebook");
     const actions = [...container.querySelectorAll("button")].map((button) => button.getAttribute("formaction"));
     expect(actions).toEqual([
       "/api/spreadsheet/roster",
       "/spreadsheet/print/roster",
       "/api/spreadsheet/attendance",
       "/spreadsheet/print/attendance",
-      "/api/spreadsheet/gradebook",
-      "/spreadsheet/print/gradebook",
     ]);
     expect(container.querySelector("a[href='/export']")).toBeNull();
     expect(container.textContent).not.toContain("Grant export");

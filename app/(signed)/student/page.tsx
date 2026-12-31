@@ -99,7 +99,6 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
           <LearnerHome
             learnerCode={record.learnerCode}
             attendanceCount={record.attendanceCount}
-            gradeCount={record.gradeCount}
             sections={sections}
           />
         </>

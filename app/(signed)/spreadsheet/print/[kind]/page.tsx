@@ -8,7 +8,7 @@ import type { SpreadsheetKind } from "@/lib/spreadsheet/build";
 
 export const instant = false;
 
-const KINDS = new Set<SpreadsheetKind>(["roster", "attendance", "gradebook"]);
+const KINDS = new Set<SpreadsheetKind>(["roster", "attendance"]);
 
 export default function SpreadsheetPrintPage({
   params,

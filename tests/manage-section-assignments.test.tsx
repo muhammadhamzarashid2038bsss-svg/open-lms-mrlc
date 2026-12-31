@@ -117,7 +117,7 @@ describe("manage section assignments", () => {
     expect(hidden).toHaveProperty("value", "one|ada");
 
     await choose("two");
-    expect(container.textContent).toContain("The handoff covers only the selected assignment.");
+    expect(container.textContent).toContain("Only the selected assignment is changed.");
     const outgoing = [...container.querySelectorAll("select")].at(1);
     expect(outgoing?.querySelectorAll("option")).toHaveLength(2);
     expect(container.querySelector("input[name='assignment']")).toHaveProperty("value", "two|ada");
@@ -150,7 +150,7 @@ describe("manage section assignments", () => {
       return button;
     };
     expect(dialog()?.textContent).toContain("Reassign Morning Group (Demo English and Number Sense) from Ada?");
-    expect(dialog()?.textContent).toContain("This prepares a handoff. The teachers you chose stay selected.");
+    expect(dialog()?.textContent).toContain("The teachers you chose stay selected. No handoff report is created.");
     expect(document.activeElement).toBe(dialogButton("Cancel"));
     expect(incoming.value).toBe("cy");
 

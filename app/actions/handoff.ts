@@ -18,12 +18,12 @@ export async function reassignSectionAction(formData: FormData): Promise<void> {
   });
   if (result.status === "saved") {
     const notice = result.sameDayAccess
-      ? "The handoff report is ready. This assignment started today, so the outgoing teacher still has this subject through the end of this UTC day."
-      : "The handoff report is ready for the recipient.";
+      ? "The teacher was changed. This assignment started today, so the outgoing teacher still has this subject through the end of this UTC day."
+      : "The teacher was changed.";
     redirect(`${home}?notice=${encodeURIComponent(notice)}`);
   }
   if (result.status === "unchanged") {
-    redirect(`${home}?notice=${encodeURIComponent("No handoff was created because that assignment did not change.")}`);
+    redirect(`${home}?notice=${encodeURIComponent("That assignment did not change.")}`);
   }
   if (result.status === "invalid") redirect(`${home}?notice=${encodeURIComponent(result.message)}`);
   redirect(home);

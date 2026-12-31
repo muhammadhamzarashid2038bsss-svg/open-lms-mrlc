@@ -10,7 +10,7 @@ import { Notice } from "@/components/notice";
 import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
 import { getTranslator } from "@/lib/i18n/server";
-import { ArrowLeftRight, HeartHandshake, NotebookPen, TrendingUp, Users } from "lucide-react";
+import { HeartHandshake, NotebookPen, TrendingUp, Users } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
@@ -50,7 +50,6 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
   const performanceTone = homeToneAt("CENTER_DIRECTOR", 1);
   const checkInsTone = homeToneAt("CENTER_DIRECTOR", 2);
   const notesTone = homeToneAt("CENTER_DIRECTOR", 3);
-  const handoffTone = homeToneAt("CENTER_DIRECTOR", 4);
   return (
     <Shell title={summary?.name ?? t("home.director.centerHome")} lede={t("home.director.onlyThisCenter")}>
       <WelcomeBanner
@@ -97,12 +96,6 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
               {t("nav.director.notes")}
             </WidgetLink>
           </WidgetCard>
-          <WidgetCard tone={handoffTone} title={t("nav.director.handoff")} icon={ArrowLeftRight}>
-            {t("home.director.handoffBody")}
-            <WidgetLink tone={handoffTone} href="/handoff">
-              {t("nav.director.handoff")}
-            </WidgetLink>
-          </WidgetCard>
         </div>
       ) : null}
       <DirectorDashboard
@@ -128,8 +121,8 @@ async function DirectorHome({ searchParams }: { searchParams: Promise<{ notice?:
               <ManageSectionAssignments
                 sections={managedSections(staffing.sections, unstaffed.sections, false)}
                 teachers={staffing.teachers}
-                blankHint="Choose the teacher who is taking over. If you leave that blank, you receive the report. The app does not guess a teacher."
-                blankOptionLabel="No incoming teacher — send the report to me"
+                blankHint="Choose the teacher who is taking over. You may leave that blank to end the assignment with no new teacher."
+                blankOptionLabel="No incoming teacher"
               />
             ) : null}
             <PinResetForm showCenterCode={false} />

@@ -401,22 +401,14 @@ describe("student transition profiles and audit trail", () => {
     });
     expect(first.status).toBe("saved");
     if (first.status !== "saved") return;
-    ids.moveReport = first.reportId;
-    const report = await prisma.handoffReport.findUniqueOrThrow({ where: { id: first.reportId } });
-    expect(report.incomingTeacherId).toBe(ids.inn);
-    expect(report.assignedToId).toBe(ids.inn);
-    expect(report.reason).toBe("SECTION_REASSIGNED");
-    const profiles = await prisma.transitionProfile.findMany({ where: { handoffReportId: report.id } });
-    expect(profiles.map((profile) => profile.learnerId)).toEqual([ids.l3]);
-    expect(profiles[0]?.lessonsTracked).toBe(true);
-    expect(profiles[0]?.lessonsCompleted).toBe(0);
+    expect(await prisma.handoffReport.count({ where: { sectionId: ids.move } })).toBe(0);
     const second = await reassignSectionTeacher(admin, {
       sectionId: ids.move,
       outgoingTeacherId: ids.out,
       incomingTeacherId: ids.inn,
     });
     expect(second.status).toBe("unchanged");
-    expect(await prisma.handoffReport.count({ where: { sectionId: ids.move } })).toBe(1);
+    expect(await prisma.handoffReport.count({ where: { sectionId: ids.move } })).toBe(0);
     const endedMove = await prisma.offeringTeacher.findFirstOrThrow({
       where: { teacherId: ids.out, offering: { sectionId: ids.move } },
     });
@@ -495,10 +487,7 @@ describe("student transition profiles and audit trail", () => {
     expect(await loadSectionGradebook(stillTeaching!, section.id)).not.toBeNull();
     const listed = (await listReassignmentChoices(admin))?.sections.find((row) => row.sectionId === section.id);
     expect(listed?.teachers.some((teacher) => teacher.id === sameDayTeacher.id)).toBe(true);
-    const reports = await prisma.handoffReport.findMany({ where: { sectionId: section.id } });
-    expect(reports).toHaveLength(1);
-    const profiles = await prisma.transitionProfile.findMany({ where: { handoffReportId: reports[0]?.id } });
-    expect(profiles.map((profile) => profile.learnerId)).toEqual([learner.id]);
+    expect(await prisma.handoffReport.count({ where: { sectionId: section.id } })).toBe(0);
 
     const repeat = await reassignSectionTeacher(admin, {
       sectionId: section.id,
@@ -507,8 +496,7 @@ describe("student transition profiles and audit trail", () => {
       now,
     });
     expect(repeat.status).toBe("unchanged");
-    expect(await prisma.handoffReport.count({ where: { sectionId: section.id } })).toBe(1);
-    expect(await prisma.transitionProfile.count({ where: { handoffReportId: reports[0]?.id } })).toBe(1);
+    expect(await prisma.handoffReport.count({ where: { sectionId: section.id } })).toBe(0);
 
     await expect(prisma.offeringTeacher.update({
       where: { id: assignment.id },
@@ -545,16 +533,14 @@ describe("student transition profiles and audit trail", () => {
     });
     expect(toDirector.status).toBe("saved");
     if (toDirector.status !== "saved") return;
-    const report = await prisma.handoffReport.findUniqueOrThrow({ where: { id: toDirector.reportId } });
-    expect(report.incomingTeacherId).toBeNull();
-    expect(report.assignedToId).toBe(ids.director);
+    expect(await prisma.handoffReport.count({ where: { sectionId: ids.failSection } })).toBe(0);
     const repeated = await reassignSectionTeacher(admin, {
       sectionId: ids.failSection,
       outgoingTeacherId: ids.fail,
       incomingTeacherId: null,
     });
     expect(repeated.status).toBe("unchanged");
-    expect(await prisma.handoffReport.count({ where: { sectionId: ids.failSection } })).toBe(1);
+    expect(await prisma.handoffReport.count({ where: { sectionId: ids.failSection } })).toBe(0);
   });
 
   it("builds one pack per section on deactivation and does not build another when repeated", async () => {
@@ -655,8 +641,6 @@ describe("student transition profiles and audit trail", () => {
     expect(again?.profiles[0]?.notes[0]?.body).toBe(NOTE);
     expect(again?.profiles[0]?.notes[0]?.versionId).toBe(ids.currentVersion);
     expect(again?.profiles[0]?.notes[0]?.body).not.toBe("Day13 later edit");
-    const move = await readHandoffReport(await actorOf(ids.inn), ids.moveReport, "view");
-    expect(move?.profiles[0]?.lessonLabel).toBe("No lessons completed");
     const sparseView = await readHandoffReport(director, ids.d2Report, "view");
     expect(sparseView?.profiles[0]?.attendanceLabel).toBe("No eligible sessions yet");
     expect(sparseView?.profiles[0]?.gradeLabel).toBe("Insufficient data");
@@ -664,51 +648,15 @@ describe("student transition profiles and audit trail", () => {
     expect(sparseView?.profiles[0]?.marks.map((mark) => mark.title)).toEqual(["Day13 zero mark"]);
   });
 
-  it("enforces report access on the record id and records views and print requests", async () => {
+  it("hides the handoff API and does not create a report when a teacher is reassigned", async () => {
     const allowed = await callHandoff(ids.director, ids.d1Report, "GET");
-    expect(allowed.status).toBe(200);
-    expect(allowed.text).toContain(NOTE);
-    const guessed = await callHandoff(ids.solo, ids.d1Report, "GET");
-    expect(guessed.status).toBe(404);
-    expect(guessed.text).not.toContain(NOTE);
-    const incoming = await callHandoff(ids.inn, ids.moveReport, "GET");
-    expect(incoming.status).toBe(200);
-    const other = await callHandoff(ids.extra1, ids.d1Report, "GET");
-    expect(other.status).toBe(404);
-    expect(other.text).not.toContain(NOTE);
-    const outgoing = await callHandoff(ids.out, ids.moveReport, "GET");
-    expect(outgoing.status).toBe(404);
-    expect(outgoing.text).not.toContain("Day13");
-    const switchedOff = await callHandoff(ids.teacherD, ids.d1Report, "GET");
-    expect(switchedOff.status).toBe(403);
-    expect(switchedOff.text).not.toContain(NOTE);
-    const student = await callHandoff(ids.l1User, ids.d1Report, "GET");
-    expect(student.status).toBe(404);
-    expect(student.text).not.toContain(NOTE);
-    const adminRead = await callHandoff(ids.admin, ids.d1Report, "GET");
-    expect(adminRead.status).toBe(404);
-    expect(adminRead.text).not.toContain(NOTE);
-    const directorRead = await callHandoff(ids.director, ids.d2Report, "GET");
-    expect(directorRead.status).toBe(200);
+    expect(allowed.status).toBe(404);
+    expect(allowed.text).not.toContain(NOTE);
     const printed = await callHandoff(ids.director, ids.d1Report, "POST");
-    expect(printed.status).toBe(200);
-    expect(printed.text).toContain("print-request");
-    expect(printed.text).not.toContain(NOTE);
-    const deniedPrint = await callHandoff(ids.extra1, ids.d1Report, "POST");
-    expect(deniedPrint.status).toBe(404);
-    const generation = await prisma.auditLog.findMany({ where: { action: "GENERATE_HANDOFF", entityId: { in: [ids.d1Report, ids.d2Report, ids.moveReport] } } });
-    expect(generation).toHaveLength(3);
-    expect(generation.every((row) => row.actorId === ids.admin)).toBe(true);
-    const view = await prisma.auditLog.findFirstOrThrow({ where: { action: "VIEW", entityType: "HANDOFF_REPORT", entityId: ids.d1Report, actorId: ids.director } });
-    expect(JSON.stringify(view.metadata)).not.toContain(NOTE);
-    expect(JSON.stringify(view.metadata)).not.toContain(MARK_NOTE);
-    expect(JSON.stringify(view.metadata)).not.toContain("Day13 shape");
-    const noteView = await prisma.auditLog.findFirstOrThrow({ where: { action: "VIEW", entityType: "PROGRESS_NOTE", entityId: ids.note, actorId: ids.director } });
-    expect(noteView.metadata).toMatchObject({ source: "handoff", handoffReportId: ids.d1Report });
-    expect(JSON.stringify(noteView.metadata)).not.toContain(NOTE);
-    const exported = await prisma.auditLog.findFirstOrThrow({ where: { action: "EXPORT", entityType: "HANDOFF_REPORT", entityId: ids.d1Report, actorId: ids.director } });
-    expect(exported.metadata).toEqual({ source: "print-request" });
-    expect(await prisma.auditLog.count({ where: { action: "EXPORT", entityId: ids.d1Report, actorId: ids.extra1 } })).toBe(0);
+    expect(printed.status).toBe(404);
+    const generation = await prisma.auditLog.findMany({ where: { action: "GENERATE_HANDOFF", entityId: { in: [ids.d1Report, ids.d2Report] } } });
+    expect(generation).toHaveLength(2);
+    expect(await prisma.handoffReport.count({ where: { sectionId: ids.move, reason: "SECTION_REASSIGNED" } })).toBe(0);
   });
 
   it("records a grade view from the signed-in teacher and hides the grade when the audit fails", async () => {
@@ -762,7 +710,7 @@ describe("student transition profiles and audit trail", () => {
     try {
       await expect(loadSectionGradebook(teacherSolo, ids.d1)).rejects.toThrow("The view could not be recorded.");
       const blocked = await callHandoff(ids.director, ids.d1Report, "GET");
-      expect(blocked.status).toBe(500);
+      expect(blocked.status).toBe(404);
       expect(blocked.text).not.toContain(NOTE);
     } finally {
       spy.mockRestore();
@@ -962,10 +910,7 @@ describe("student transition profiles and audit trail", () => {
       });
       expect(handed.status).toBe("saved");
       if (handed.status !== "saved") return;
-      const moveReport = await prisma.handoffReport.findUniqueOrThrow({ where: { id: handed.reportId } });
-      expect(moveReport.incomingTeacherId).toBe(incoming.id);
-      expect(moveReport.assignedToId).toBe(incoming.id);
-      expect(moveReport.reason).toBe("SECTION_REASSIGNED");
+      expect(await prisma.handoffReport.count({ where: { sectionId: moveSection.id, reason: "SECTION_REASSIGNED" } })).toBe(0);
       const endedMove = await prisma.offeringTeacher.findFirstOrThrow({
         where: { teacherId: outgoing.id, offering: { sectionId: moveSection.id } },
       });
@@ -1056,15 +1001,10 @@ describe("student transition profiles and audit trail", () => {
       expect(older?.profiles[0]?.notes[0]?.body).toBe(NOTE);
 
       const opened = await callHandoff(incoming.id, report.id, "GET");
-      expect(opened.status).toBe(200);
-      expect(opened.text).toContain(namedNote);
-      const coworkerRead = await callHandoff(coworker.id, report.id, "GET");
-      expect(coworkerRead.status).toBe(404);
-      expect(coworkerRead.text).not.toContain(namedNote);
+      expect(opened.status).toBe(404);
+      expect(opened.text).not.toContain(namedNote);
       const printed = await callHandoff(incoming.id, report.id, "POST");
-      expect(printed.status).toBe(200);
-      expect(printed.text).toContain("print-request");
-      expect(printed.text).not.toContain(namedNote);
+      expect(printed.status).toBe(404);
 
       const repeat = await setAccountActive(director, outgoing.id, false, incoming.id);
       expect(repeat.status).toBe("saved");
@@ -1260,26 +1200,45 @@ describe("student transition profiles and audit trail", () => {
       outgoingTeacherId: outgoing.id,
       incomingTeacherId: null,
     });
-    expect(adminReassign.status).toBe("invalid");
-    expect((await prisma.sectionTeacher.findFirstOrThrow({
-      where: { sectionId: section.id, teacherId: outgoing.id },
-    })).endsOn).toBeNull();
+    expect(adminReassign.status).toBe("saved");
+    expect((await prisma.offeringTeacher.findFirstOrThrow({
+      where: { teacherId: outgoing.id, offering: { sectionId: section.id } },
+    })).endsOn).not.toBeNull();
     expect(await prisma.handoffReport.count({ where: { sectionId: section.id } })).toBe(0);
 
-    const adminOff = await setAccountActive(admin, outgoing.id, false, null);
-    expect(adminOff.status).toBe("invalid");
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: outgoing.id } })).active).toBe(true);
+    const stillTeaching = await prisma.user.create({
+      data: {
+        centerId: ids.center,
+        role: "TEACHER",
+        email: "teacher.blank-still@day13.invalid",
+        passwordHash,
+        displayName: "Day13 Blank Still",
+        active: true,
+      },
+      select: { id: true },
+    });
+    const stillSection = await prisma.section.create({
+      data: { courseId: course.id, name: "Day13 Several Directors Still" },
+      select: { id: true },
+    });
+    await prisma.sectionTeacher.create({
+      data: { sectionId: stillSection.id, teacherId: stillTeaching.id, startsOn: start, endsOn: null },
+    });
 
-    const saved = await setAccountActive(secondDirector, outgoing.id, false, null);
+    const adminOff = await setAccountActive(admin, stillTeaching.id, false, null);
+    expect(adminOff.status).toBe("invalid");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: stillTeaching.id } })).active).toBe(true);
+
+    const saved = await setAccountActive(secondDirector, stillTeaching.id, false, null);
     expect(saved).toMatchObject({ status: "saved", handoff: "director" });
     const report = await prisma.handoffReport.findFirstOrThrow({
-      where: { sectionId: section.id, reason: "TEACHER_DEACTIVATED" },
+      where: { sectionId: stillSection.id, reason: "TEACHER_DEACTIVATED" },
     });
     expect(report.assignedToId).toBe(second.id);
     expect(report.assignedToId).not.toBe(ids.director);
     expect(report.incomingTeacherId).toBeNull();
     const ended = await prisma.offeringTeacher.findFirstOrThrow({
-      where: { teacherId: outgoing.id, offering: { sectionId: section.id } },
+      where: { teacherId: stillTeaching.id, offering: { sectionId: stillSection.id } },
     });
     expect(ended.endsOn?.getTime()).toBe(reassignmentEndDate(start, new Date()).getTime());
 

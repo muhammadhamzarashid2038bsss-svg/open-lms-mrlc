@@ -43,16 +43,7 @@ function childPage(): ParentChildPage {
       mark("a3", "LATE", "Wed 14 Dec", "Dec 2026"),
       mark("a4", "PRESENT", "Thu 20 Nov", "Nov 2026"),
     ],
-    grades: [
-      grade("shared", "Reading check", "graded", "65.00"),
-      grade("shared", "Reading check copy", "graded", "1.00"),
-      grade("g2", "Second mark", "graded", "70.00"),
-      grade("g3", "Third mark", "graded", "80.00"),
-      grade("g4", "Fourth mark", "graded", "90.00"),
-      grade("g5", "Fifth mark", "graded", "40.00"),
-      grade("paper", "Listening check", "ungraded", null),
-      grade("awaiting", "Story sheet", "ungraded", null),
-    ],
+    grades: [],
     homework: [
       { assignmentId: "shared", title: "Reading check", dueLabel: "20 Dec 2026 4:00 pm", received: true },
       { assignmentId: "sheet", title: "Word list", dueLabel: null, received: false },
@@ -64,15 +55,6 @@ function childPage(): ParentChildPage {
       ...[1, 2, 3, 4, 5].map((number) => klass(`class-${number}`, "later", `${number} Jan`)),
     ],
   };
-}
-
-function grade(
-  assignmentId: string,
-  title: string,
-  state: "graded" | "ungraded",
-  points: string | null,
-): ParentChildPage["grades"][number] {
-  return { assignmentId, title, subject: "English", maxPoints: "100.00", state, points };
 }
 
 function mark(
@@ -141,9 +123,8 @@ describe("parent family pages", () => {
     expect(text).toContain("See Hla's learning");
     expect(text).toContain("All handed in");
     expect(text).toContain("2 still to hand in");
-    expect(text).toContain("Nothing waiting");
-    expect(text).toContain("2 pieces of work");
-    expect(text).toContain("Waiting to be marked");
+    expect(text).not.toContain("Waiting to be marked");
+    expect(text).not.toContain("Nothing waiting");
     expect(text).toContain("No classes are planned yet");
     expect(text).not.toContain("LNR-0099");
     expect(text).not.toContain("Internal group code");
@@ -175,20 +156,16 @@ describe("parent family pages", () => {
     expect(text).not.toContain("No due date set");
     expect(text).not.toContain("Reading check copy");
     expect(text.split("Reading check").length - 1).toBe(1);
-    expect(text).toContain("65 out of 100");
-    expect(text).toContain("points");
+    expect(text).not.toContain("65 out of 100");
+    expect(text).not.toContain("Waiting to be marked");
     expect(text).not.toContain("Earlier maths");
     const headings = [...container.querySelectorAll("#family-work h3")].map((node) => node.textContent ?? "");
     const headingTotal = headings.reduce((sum, heading) => sum + Number(/\((\d+)\)/.exec(heading)?.[1] ?? 0), 0);
-    const seeAll = container.querySelector("#family-work .family-expander");
-    expect(seeAll?.textContent).toContain("See all (");
-    const count = Number(/\((\d+)\)/.exec(seeAll?.textContent ?? "")?.[1] ?? 0);
-    expect(headingTotal).toBe(count);
-    expect(container.querySelectorAll("#family-work .family-work-row").length).toBeLessThan(count);
-    const chip = container.querySelector(".family-chip-in");
-    expect(chip?.closest(".family-work-row")?.textContent).toContain("Story sheet");
-    expect(chip?.closest(".family-work-row")?.textContent).not.toContain("Poster");
-    expect(container.querySelectorAll(".family-chip-in")).toHaveLength(1);
+    expect(headingTotal).toBe(container.querySelectorAll("#family-work .family-work-row").length);
+    expect(container.querySelector("#family-work .family-expander")).toBeNull();
+    expect(container.querySelector(".family-chip-in")).toBeNull();
+    expect(text).toContain("Story sheet");
+    expect(text).toContain("Poster");
     expect(text).toContain("Not handed in yet");
     expect(text).toContain("← All children");
     expect(text).not.toContain("LNR-0099");

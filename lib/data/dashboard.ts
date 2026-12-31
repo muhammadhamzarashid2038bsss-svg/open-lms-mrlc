@@ -16,6 +16,7 @@ import {
   type UploadStateName,
 } from "../lms/dashboard-metrics";
 import { isUuid } from "../lms/timetable";
+import { dailyDayStartsAt, listDailyRegisterDays } from "./daily-register";
 
 export type LearnerPerformancePage = {
   sectionId: string;
@@ -126,26 +127,6 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
             submissions: { select: { id: true, learnerId: true, uploadState: true, updatedAt: true, receivedAt: true } },
           },
         },
-        sessions: {
-          select: {
-            offeringId: true,
-            id: true,
-            title: true,
-            startsAt: true,
-            status: true,
-            attendanceRecords: {
-              select: {
-                id: true,
-                learnerId: true,
-                status: true,
-                syncedAt: true,
-                createdAt: true,
-                clientEventId: true,
-                receiptOrder: true,
-              },
-            },
-          },
-        },
       },
     }),
     db.syncConflict.findMany({
@@ -154,6 +135,13 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
     }),
   ]);
   const openIds = new Set(conflicts.map((conflict) => conflict.gradeEntryId).filter((id): id is string => id !== null));
+  const registers = await listDailyRegisterDays({ centerId: actor.centerId, sectionIds }, db);
+  const daysBySection = new Map<string, typeof registers>();
+  for (const day of registers) {
+    const list = daysBySection.get(day.sectionId) ?? [];
+    list.push(day);
+    daysBySection.set(day.sectionId, list);
+  }
   const order = new Map(sectionIds.map((id, index) => [id, index]));
   return rows
     .filter((row) => canViewPerformance(actor, { id: row.id, centerId: row.centerId }))
@@ -162,16 +150,29 @@ async function readSections(actor: Actor, sectionIds: string[], now: Date, db: D
       const assignments = actor.role === "TEACHER"
         ? row.assignments.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
         : row.assignments;
-      const sessions = actor.role === "TEACHER"
-        ? row.sessions.filter((item) => item.offeringId !== null && actor.assignedOfferingIds.includes(item.offeringId))
-        : row.sessions;
+      const days = daysBySection.get(row.id) ?? [];
       return buildSectionPerformance(
         toInput(
           {
             ...row,
             course: { title: row.course?.title ?? row.name, center: { timezone: row.center.timezone } },
             assignments,
-            sessions,
+            sessions: days.map((day) => ({
+              id: day.id,
+              title: "Class register",
+              startsAt: dailyDayStartsAt(day.takenOn),
+              status: "HELD",
+              attendanceRecords: day.marks.map((mark) => ({
+                id: mark.id,
+                learnerId: mark.learnerId,
+                status: mark.status,
+                syncedAt: day.savedAt,
+                createdAt: day.savedAt,
+                clientEventId: mark.id,
+                receiptOrder: null,
+                reasonCode: mark.reasonCode,
+              })),
+            })),
           },
           openIds,
           now,
@@ -213,6 +214,7 @@ function toInput(
         createdAt: Date;
         clientEventId: string;
         receiptOrder: bigint | null;
+        reasonCode?: string | null;
       }[];
     }[];
   },
@@ -288,6 +290,7 @@ function toInput(
                 createdAt: event.createdAt,
                 clientEventId: event.clientEventId,
                 receiptOrder: event.receiptOrder,
+                reasonCode: event.reasonCode,
               },
             ]
           : [];

@@ -89,8 +89,8 @@ async function AdminHome({ searchParams }: { searchParams: Promise<{ notice?: st
             <ManageSectionAssignments
               sections={managedSections(staffing.sections, unstaffed.sections, true)}
               teachers={staffing.teachers}
-              blankHint="Choose the teacher who is taking over. If you leave that blank, the report goes to the centre director only when that centre has exactly one active director. If it has none, or more than one, this change is refused. The app does not guess a teacher."
-              blankOptionLabel="No incoming teacher — only when this centre has one director"
+              blankHint="Choose the teacher who is taking over. You may leave that blank to end the assignment with no new teacher."
+              blankOptionLabel="No incoming teacher"
             />
           ) : null
         }

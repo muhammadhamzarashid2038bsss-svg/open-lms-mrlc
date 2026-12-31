@@ -17,6 +17,7 @@ import {
   scoreNumber,
   suggestionBucket,
   suggestionSummary,
+  visibleCheckInReasons,
   type SuggestionBucket,
 } from "@/lib/risk/suggestion-summary";
 import { Alert } from "@/src/components/ui/alert";
@@ -90,11 +91,11 @@ export function RiskCheckIns({
           </summary>
           <div className="mt-2 flex flex-col gap-2 text-base text-ink">
             <p>
-              It uses attendance, assignment, and grade records to suggest when a person may want to check in. It does
+              It uses the daily class register to suggest when a person may want to check in. It does
               not predict that a learner will leave, and it is not a diagnosis.
             </p>
             <p>
-              This reads attendance, assignment, and grade records for your center and asks the scoring service for a
+              This reads saved daily class registers for your center and asks the scoring service for a
               supportive check-in score. It does not run by itself.
             </p>
             <p>An absence marked family circumstances does not raise the score.</p>
@@ -290,9 +291,9 @@ function ResultCard({
               raise the score.
             </p>
           ) : null}
-          {card.reasons.length > 0 ? (
+          {visibleCheckInReasons(card.reasons).length > 0 ? (
             <ul className="flex list-disc flex-col gap-2 pl-5">
-              {card.reasons.map((reason) => (
+              {visibleCheckInReasons(card.reasons).map((reason) => (
                 <li key={reason}>{reason}</li>
               ))}
             </ul>
@@ -388,8 +389,7 @@ function ThresholdForm({ watch, high }: { watch: number; high: number }) {
   return (
     <form action={action} className="mt-2 flex min-w-0 max-w-sm flex-col gap-3">
       <p className="text-base text-ink">
-        These levels decide the label after the score is calculated. They do not change how attendance, missing work,
-        or grade trend are counted. The starting levels are Watch 40 and High 70.
+        These levels decide the label after the score is calculated. They do not change how attendance is counted. The starting levels are Watch 40 and High 70.
       </p>
       <label className={labelClass}>
         Watch

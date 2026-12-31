@@ -142,7 +142,7 @@ export async function readLearnerRecord(
       displayName: true,
       ageBand: true,
       enrollments: { select: { sectionId: true, section: { select: { id: true, name: true } } } },
-      _count: { select: { attendanceRecords: true, gradeEntries: true } },
+      _count: { select: { dailyAttendanceMarks: true, gradeEntries: true } },
     },
   });
   if (!row) return null;
@@ -163,7 +163,7 @@ export async function readLearnerRecord(
     displayName: row.displayName,
     ageBand: row.ageBand,
     sections: row.enrollments.map((enrollment) => enrollment.section),
-    attendanceCount: row._count.attendanceRecords,
+    attendanceCount: row._count.dailyAttendanceMarks,
     gradeCount: row._count.gradeEntries,
   };
 }

@@ -1222,7 +1222,7 @@ describe("attendance saves", () => {
     const exportedMark = exported.facts.classes.find(
       (row) => row.sessionKey === sessionId && row.learnerCode === profile.learnerCode,
     );
-    expect(exportedMark?.mark).toBe("EXCUSED");
+    expect(exportedMark).toBeUndefined();
   });
 
   it("treats the same client event id as one mark and refuses a different mark with that id", async () => {
@@ -1276,7 +1276,7 @@ describe("attendance saves", () => {
     expect((await readAttendanceSheet(teacherTwo, morningId, demo.sessionId)).kind).toBe("hidden");
   });
 
-  it("saves through the API once, ignores a family note, and rejects a repeated different mark", async () => {
+  it("hides the subject attendance API", async () => {
     holder.actor = teacherOne;
     try {
       const created = await POST(
@@ -1284,61 +1284,18 @@ describe("attendance saves", () => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            marks: [
-              {
-                ...mark(12, "ABSENT", "ILLNESS", "kiosk-test-http-mark"),
-                note: "uncle was detained",
-                familyDetails: "moved after a raid",
-              },
-            ],
+            marks: [mark(12, "ABSENT", "ILLNESS", "kiosk-test-http-mark")],
           }),
         }),
         { params: Promise.resolve({ id: morningId, sessionId }) },
       );
-      expect(created.status).toBe(200);
-      expect(await created.json()).toEqual({ created: 1, alreadyStored: 0 });
-      expect(await rowsFor("kiosk-test-http-mark")).toEqual([
-        expect.objectContaining({ status: "ABSENT", reasonCode: "ILLNESS" }),
-      ]);
+      expect(created.status).toBe(404);
+      expect(await rowsFor("kiosk-test-http-mark")).toHaveLength(0);
 
-      const replay = await POST(
-        new Request("http://local.test/api/attendance", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ marks: [mark(12, "ABSENT", "ILLNESS", "kiosk-test-http-mark")] }),
-        }),
-        { params: Promise.resolve({ id: morningId, sessionId }) },
-      );
-      expect(replay.status).toBe(200);
-      expect(await replay.json()).toEqual({ created: 0, alreadyStored: 1 });
-      expect(await rowsFor("kiosk-test-http-mark")).toHaveLength(1);
-
-      holder.actor = teacherTwo;
-      const blocked = await POST(
-        new Request("http://local.test/api/attendance", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ marks: [mark(11, "PRESENT", null, "kiosk-test-http-blocked")] }),
-        }),
-        { params: Promise.resolve({ id: morningId, sessionId }) },
-      );
-      expect(blocked.status).toBe(404);
-      expect(await rowsFor("kiosk-test-http-blocked")).toHaveLength(0);
-
-      holder.actor = null;
-      const signedOut = await GET(new Request("http://local.test/api/attendance"), {
-        params: Promise.resolve({ id: morningId, sessionId }),
-      });
-      expect(signedOut.status).toBe(401);
-
-      holder.actor = teacherOne;
       const sheet = await GET(new Request("http://local.test/api/attendance"), {
         params: Promise.resolve({ id: morningId, sessionId }),
       });
-      expect(sheet.status).toBe(200);
-      const body = (await sheet.json()) as { history: { id: string }[]; learners: { id: string; saved: { status: string } | null }[] };
-      expect(body.learners.find((learner) => learner.id === learners[1]?.id)?.saved).toBeNull();
-      expect(body.history.some((line) => line.id.length > 0)).toBe(true);
+      expect(sheet.status).toBe(404);
     } finally {
       holder.actor = null;
     }

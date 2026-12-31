@@ -31,13 +31,6 @@ const SECTIONS: {
     dates: true,
     text: "sheet.attendanceText",
   },
-  {
-    id: "gradebook",
-    title: "sheet.gradebook",
-    kind: "gradebook",
-    dates: false,
-    text: "sheet.gradebookText",
-  },
 ];
 
 export function SpreadsheetTools({

@@ -7,9 +7,10 @@ import "server-only";
 
 import { canOpenSpreadsheetTools, type Actor } from "../auth/permissions";
 import { prisma } from "../db";
-import { compareAttendanceOrder, WEB_KIOSK_DEVICE_LABEL } from "../lms/attendance";
+import { WEB_KIOSK_DEVICE_LABEL } from "../lms/attendance";
 import { parseCsv, MAX_IMPORT_BYTES } from "./parse-csv";
-import { formatCivilDate, localDateOfInstant, displayTimeZone } from "../lms/timetable";
+import { isoDateFromDb } from "../lms/daily-attendance";
+import { writeDailyImportMarks } from "../data/daily-attendance";
 import { canImportAttendance, canImportRoster, gateSpreadsheetExport, spreadsheetTarget } from "./access";
 import { applyAttendanceRows, applyRosterRows, ImportAbort } from "./import-apply";
 import { GRADEBOOK_IMPORT_BLOCK } from "./import-messages";
@@ -50,7 +51,7 @@ export async function commitSpreadsheetImport(
       created = await prisma.$transaction((tx) => applyRosterRows(plan.creates, rosterWrite(tx), actor.centerId, utcToday()));
     } else {
       const plan = planned.plan;
-      created = await prisma.$transaction((tx) => applyAttendanceRows(plan.creates, attendanceWrite(tx), actor, new Date()));
+      created = await applyAttendanceRows(plan.creates, attendanceWrite(prisma, actor), actor, new Date());
     }
     return { ok: true, view: viewOf(planned.plan, created, false, null) };
   } catch (error) {
@@ -141,25 +142,15 @@ async function buildPlan(
   if (!canImportAttendance(actor, { id: offering.id, centerId: offering.section.centerId, active: offering.active })) {
     return { ok: false, status: 403, message: "You cannot import attendance for this subject." };
   }
-  const zone = displayTimeZone(offering.section.center.timezone) ?? "UTC";
-  const sessions = await prisma.classSession.findMany({
-    where: { offeringId: offering.id },
-    select: { id: true, startsAt: true, status: true },
-  });
-  const sessionFacts = sessions.flatMap((session) => {
-    const local = localDateOfInstant(session.startsAt, zone);
-    if (!local) return [];
-    return [{ id: session.id, sessionDate: formatCivilDate(local), cancelled: session.status === "CANCELLED" }];
-  });
   const enrollments = await prisma.enrollment.findMany({
     where: { sectionId: offering.section.id, status: "ACTIVE" },
     select: { learner: { select: { id: true, learnerCode: true, displayName: true } } },
   });
-  const marks = await latestMarks(sessionFacts.map((session) => session.id));
+  const marks = await latestDailyMarks(offering.section.id);
   const planned = planAttendanceImport(
     input.csv,
-    { groupName: offering.section.name, subjectTitle: offering.course.title },
-    sessionFacts,
+    { groupName: offering.section.name, subjectTitle: offering.course.title, sectionId: offering.section.id },
+    [],
     enrollments.map((enrollment) => ({
       learnerId: enrollment.learner.id,
       learnerCode: enrollment.learner.learnerCode,
@@ -171,35 +162,21 @@ async function buildPlan(
   return planned;
 }
 
-async function latestMarks(sessionIds: string[]): Promise<{ sessionId: string; learnerId: string; status: string }[]> {
-  if (sessionIds.length === 0) return [];
-  const records = await prisma.attendanceRecord.findMany({
-    where: { sessionId: { in: sessionIds } },
+async function latestDailyMarks(sectionId: string): Promise<{ takenOn: string; learnerId: string; status: string }[]> {
+  const days = await prisma.dailyClassAttendance.findMany({
+    where: { sectionId },
     select: {
-      sessionId: true,
-      learnerId: true,
-      status: true,
-      receiptOrder: true,
-      syncedAt: true,
-      createdAt: true,
-      clientEventId: true,
+      takenOn: true,
+      marks: { select: { learnerId: true, status: true } },
     },
   });
-  const grouped = new Map<string, typeof records>();
-  for (const record of records) {
-    const key = `${record.sessionId}:${record.learnerId}`;
-    const list = grouped.get(key) ?? [];
-    list.push(record);
-    grouped.set(key, list);
-  }
-  const latest: { sessionId: string; learnerId: string; status: string }[] = [];
-  for (const list of grouped.values()) {
-    const ordered = [...list].sort(compareAttendanceOrder);
-    const current = ordered[ordered.length - 1];
-    if (!current) continue;
-    latest.push({ sessionId: current.sessionId, learnerId: current.learnerId, status: current.status });
-  }
-  return latest;
+  return days.flatMap((day) =>
+    day.marks.map((mark) => ({
+      takenOn: isoDateFromDb(day.takenOn),
+      learnerId: mark.learnerId,
+      status: mark.status,
+    })),
+  );
 }
 
 function rosterWrite(tx: Pick<typeof prisma, "learnerProfile" | "enrollment">) {
@@ -231,15 +208,14 @@ function rosterWrite(tx: Pick<typeof prisma, "learnerProfile" | "enrollment">) {
   };
 }
 
-function attendanceWrite(tx: Pick<typeof prisma, "attendanceRecord" | "device">) {
+function attendanceWrite(tx: Pick<typeof prisma, "dailyClassAttendance" | "device">, actor: Actor) {
   return {
-    latestStatus: async (sessionId: string, learnerId: string) => {
-      const records = await tx.attendanceRecord.findMany({
-        where: { sessionId, learnerId },
-        select: { status: true, receiptOrder: true, syncedAt: true, createdAt: true, clientEventId: true },
+    latestStatus: async (sectionId: string, takenOn: string, learnerId: string) => {
+      const day = await tx.dailyClassAttendance.findUnique({
+        where: { sectionId_takenOn: { sectionId, takenOn: new Date(`${takenOn}T00:00:00.000Z`) } },
+        select: { marks: { where: { learnerId }, select: { status: true } } },
       });
-      const ordered = [...records].sort(compareAttendanceOrder);
-      return ordered[ordered.length - 1]?.status ?? null;
+      return day?.marks[0]?.status ?? null;
     },
     ensureDevice: async (centerId: string, actorId: string, now: Date) => {
       const existing = await tx.device.findFirst({
@@ -258,30 +234,16 @@ function attendanceWrite(tx: Pick<typeof prisma, "attendanceRecord" | "device">)
     },
     insertMarks: async (
       marks: {
-        clientEventId: string;
+        sectionId: string;
+        takenOn: string;
         learnerId: string;
-        sessionId: string;
         status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
         deviceId: string;
         recordedById: string;
         recordedAt: Date;
       }[],
     ) => {
-      await tx.attendanceRecord.createMany({
-        data: marks.map((mark) => ({
-          clientEventId: mark.clientEventId,
-          learnerId: mark.learnerId,
-          sessionId: mark.sessionId,
-          status: mark.status,
-          reasonCode: null,
-          deviceId: mark.deviceId,
-          recordedById: mark.recordedById,
-          recordedAt: mark.recordedAt,
-          syncedAt: mark.recordedAt,
-          createdOffline: false,
-          correctsRecordId: null,
-        })),
-      });
+      await writeDailyImportMarks(actor, marks);
     },
   };
 }

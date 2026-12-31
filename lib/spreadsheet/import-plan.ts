@@ -32,7 +32,8 @@ export type RosterCreate = {
 
 export type AttendanceCreate = {
   line: number;
-  sessionId: string;
+  sectionId: string;
+  takenOn: string;
   learnerId: string;
   status: AttendanceStatusName;
 };
@@ -62,10 +63,8 @@ export type RosterLearner = {
   enrollments: { sectionId: string; status: string }[];
 };
 
-export type AttendanceSessionFact = {
-  id: string;
-  sessionDate: string;
-  cancelled: boolean;
+export type AttendanceDayFact = {
+  takenOn: string;
 };
 
 export type AttendanceLearnerFact = {
@@ -75,7 +74,7 @@ export type AttendanceLearnerFact = {
 };
 
 export type AttendanceMarkFact = {
-  sessionId: string;
+  takenOn: string;
   learnerId: string;
   status: string;
 };
@@ -244,15 +243,15 @@ export function planRosterImport(
 
 export function planAttendanceImport(
   text: string,
-  scope: { groupName: string; subjectTitle: string },
-  sessions: readonly AttendanceSessionFact[],
+  scope: { groupName: string; subjectTitle: string; sectionId: string },
+  _days: readonly AttendanceDayFact[],
   learners: readonly AttendanceLearnerFact[],
   marks: readonly AttendanceMarkFact[],
 ): { ok: true; plan: AttendancePlan } | { ok: false; message: string } {
   const table = readImportTable(text, ATTENDANCE_HEADINGS);
   if (!table.ok) return table;
   const learnersByCode = new Map(learners.map((learner) => [learner.learnerCode, learner]));
-  const markKey = new Map(marks.map((mark) => [`${mark.sessionId}:${mark.learnerId}`, mark.status]));
+  const markKey = new Map(marks.map((mark) => [`${mark.takenOn}:${mark.learnerId}`, mark.status]));
   const seen = new Map<string, { line: number; status: string }>();
   const rows: PlannedRow[] = [];
   const creates: AttendanceCreate[] = [];
@@ -281,26 +280,6 @@ export function planAttendanceImport(
       rows.push(row(record.line, "invalid", "Attendance must be Present, Absent, Late, Excused, or Not recorded.", shown, sessionDate));
       continue;
     }
-    const day = sessions.filter((session) => session.sessionDate === sessionDate);
-    const open = day.filter((session) => !session.cancelled);
-    if (open.length > 1) {
-      rows.push(row(record.line, "invalid", "More than one class is on this date. Nothing was guessed.", shown, sessionDate));
-      continue;
-    }
-    if (open.length === 0) {
-      rows.push(
-        row(
-          record.line,
-          "invalid",
-          day.length > 0 ? "That class was cancelled. A mark was not invented." : "No class was found on this date for this subject.",
-          shown,
-          sessionDate,
-        ),
-      );
-      continue;
-    }
-    const session = open[0];
-    if (!session) continue;
     const learner = learnersByCode.get(learnerCode);
     if (!learner) {
       rows.push(
@@ -326,7 +305,7 @@ export function planAttendanceImport(
       );
       continue;
     }
-    const pair = `${session.id}\n${learner.learnerId}`;
+    const pair = `${sessionDate}\n${learner.learnerId}`;
     const earlier = seen.get(pair);
     if (earlier) {
       if (earlier.status === statusLabel) {
@@ -348,7 +327,7 @@ export function planAttendanceImport(
       rows.push(row(record.line, "skip", "Not recorded is left blank. A blank is not saved as absent.", shown, sessionDate));
       continue;
     }
-    const current = markKey.get(`${session.id}:${learner.learnerId}`) ?? null;
+    const current = markKey.get(`${sessionDate}:${learner.learnerId}`) ?? null;
     if (current === status) {
       rows.push(row(record.line, "duplicate", "This mark is already saved. It was not added again.", shown, sessionDate));
       continue;
@@ -358,15 +337,21 @@ export function planAttendanceImport(
         row(
           record.line,
           "conflict",
-          "A different mark is already saved. The earlier mark stays. Change it on the attendance sheet if you mean a correction.",
+          "A different mark is already saved. The earlier mark stays. Change it on the daily class register if you mean a correction.",
           shown,
           sessionDate,
         ),
       );
       continue;
     }
-    rows.push(row(record.line, "create", `Will save ${statusLabel} as a new mark. The earlier history is not edited.`, shown, sessionDate));
-    creates.push({ line: record.line, sessionId: session.id, learnerId: learner.learnerId, status });
+    rows.push(row(record.line, "create", `Will save ${statusLabel} on the daily class register.`, shown, sessionDate));
+    creates.push({
+      line: record.line,
+      sectionId: scope.sectionId,
+      takenOn: sessionDate,
+      learnerId: learner.learnerId,
+      status,
+    });
   }
   return { ok: true, plan: { kind: "attendance", rows, creates } };
 }

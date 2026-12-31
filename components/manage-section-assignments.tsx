@@ -37,11 +37,10 @@ export function ManageSectionAssignments({
     <Card>
       <h2 className="text-xl font-semibold">Manage subject assignments</h2>
       <p className="text-lg leading-7">
-        Choose a subject. If it has no teacher, assigning someone starts today and does not create a handoff report.
-        Older assignments and reports stay as they are. If it has a teacher, ending that assignment prepares one
-        handoff for that subject only. {blankHint} If the assignment started today, the outgoing teacher keeps this
-        subject until that UTC day is over. A teacher who was switched off from this subject today cannot take it
-        again until the next UTC day.
+        Choose a subject. If it has no teacher, assigning someone starts today. If it has a teacher, the new teacher
+        takes over and no handoff report is created. {blankHint} If the assignment started today, the outgoing teacher
+        keeps this subject until that UTC day is over. A teacher who was switched off from this subject today cannot
+        take it again until the next UTC day.
       </p>
       {sections.length === 0 ? <p className="text-lg">No subjects yet.</p> : null}
       {selected ? (
@@ -185,7 +184,7 @@ function ReassignSectionForm({
               </option>
             ))}
           </select>
-          <span className="text-base font-normal leading-6">The handoff covers only the selected assignment.</span>
+          <span className="text-base font-normal leading-6">Only the selected assignment is changed.</span>
         </label>
       ) : (
         <p className="break-words text-lg">This transfers the assignment for {teachers[0]?.name}.</p>
@@ -216,7 +215,7 @@ function ReassignSectionForm({
         onCancel={cancel}
         onConfirm={() => undefined}
       >
-      This prepares a handoff. The teachers you chose stay selected.
+      The teachers you chose stay selected. No handoff report is created.
     </ConfirmDialog>
     </>
   );

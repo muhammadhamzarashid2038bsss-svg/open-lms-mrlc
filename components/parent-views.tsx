@@ -36,7 +36,6 @@ export function ParentHomeView({ childCards, t }: { childCards: ParentChildCard[
                 nextDetail={homeNextDetail(child)}
                 homework={homeworkValue(child.homeworkTotal, child.homeworkHandedIn, true, t)}
                 homeworkDone={child.homeworkTotal > 0 && child.homeworkHandedIn === child.homeworkTotal}
-                waiting={waitingValue(child.waitingCount, t)}
                 t={t}
               />
               <Link className="family-button" href={`/parent/children/${child.linkId}`} prefetch={false}>
@@ -55,7 +54,8 @@ export function ParentChildView({ page, t }: { page: ParentChildPage; t: Transla
   const earlier = page.classes.filter((row) => row.when === "earlier");
   const next = upcoming[0] ?? null;
   const preview = upcoming.slice(0, 4);
-  const work = partitionFamilyWork(familyWorkItems(page.grades, page.homework));
+  // Gradebook is hidden. The Work card lists homework only.
+  const work = partitionFamilyWork(familyWorkItems([], page.homework));
   const workTotal = work.toHandIn.length + work.marked.length + work.waiting.length + work.handedIn.length;
   const counts = attendanceCounts(page.attendance);
   const latest = page.attendance.slice(0, 4);
@@ -80,7 +80,6 @@ export function ParentChildView({ page, t }: { page: ParentChildPage; t: Transla
           nextDetail={next ? classDetail(next) : null}
           homework={homeworkValue(homeworkKnown, homeworkDone, true, t)}
           homeworkDone={homeworkKnown > 0 && homeworkDone === homeworkKnown}
-          waiting={waitingValue(work.waiting.length, t)}
           t={t}
         />
       </section>
@@ -158,21 +157,18 @@ function RightNow({
   nextDetail,
   homework,
   homeworkDone,
-  waiting,
   t,
 }: {
   nextValue: string;
   nextDetail: string | null;
   homework: string;
   homeworkDone: boolean;
-  waiting: string;
   t: Translator;
 }) {
   return (
     <div className="family-answers">
       <Answer label={t("parent.nextClass")} value={nextValue} detail={nextDetail} />
       <Answer label={t("parent.homeworkLabel")} value={homework} done={homeworkDone} />
-      <Answer label={t("parent.waitingMarked")} value={waiting} />
     </div>
   );
 }
@@ -213,11 +209,6 @@ function homeworkValue(total: number, handedIn: number, known: boolean, t: Trans
   if (!known) return t("parent.handedInCount", { count: handedIn });
   if (handedIn === total) return t("parent.allHandedIn");
   return t("parent.stillToHandIn", { count: total - handedIn });
-}
-
-function waitingValue(count: number, t: Translator): string {
-  if (count === 0) return t("parent.nothingWaiting");
-  return t("parent.waitingPieces", { count });
 }
 
 function classPhrase(dayToken: string, time: string, t: Translator): string {

@@ -121,12 +121,9 @@ describe("roster plan", () => {
 });
 
 describe("attendance plan", () => {
-  const sessions = [
-    { id: "session-1", sessionDate: "2026-03-02", cancelled: false },
-    { id: "session-2", sessionDate: "2026-03-03", cancelled: false },
-    { id: "session-3", sessionDate: "2026-03-03", cancelled: false },
-  ];
+  const days = [{ takenOn: "2026-03-02" }];
   const people = [{ learnerId: "learner-1", learnerCode: "L-1", displayName: "Ada" }];
+  const scope = { groupName: "Morning", subjectTitle: "English", sectionId: "section-1" };
 
   function sheet(rows: string[][]) {
     return toCsv(ATTENDANCE_HEADINGS, rows);
@@ -138,8 +135,8 @@ describe("attendance plan", () => {
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Present"],
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Present"],
       ]),
-      { groupName: "Morning", subjectTitle: "English" },
-      sessions,
+      scope,
+      days,
       people,
       [],
     );
@@ -155,8 +152,8 @@ describe("attendance plan", () => {
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Present"],
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Absent"],
       ]),
-      { groupName: "Morning", subjectTitle: "English" },
-      sessions,
+      scope,
+      days,
       people,
       [],
     );
@@ -167,10 +164,10 @@ describe("attendance plan", () => {
 
     const existing = planAttendanceImport(
       sheet([["2026-03-02", "Morning", "English", "L-1", "Ada", "Absent"]]),
-      { groupName: "Morning", subjectTitle: "English" },
-      sessions,
+      scope,
+      days,
       people,
-      [{ sessionId: "session-1", learnerId: "learner-1", status: "PRESENT" }],
+      [{ takenOn: "2026-03-02", learnerId: "learner-1", status: "PRESENT" }],
     );
     expect(existing.ok).toBe(true);
     if (!existing.ok) return;
@@ -179,22 +176,24 @@ describe("attendance plan", () => {
     expect(existing.plan.rows[0]?.message).toContain("earlier mark stays");
   });
 
-  it("rejects an ambiguous date, an unknown status, and a blank mark", () => {
+  it("saves a daily register date, and rejects an unknown status and a blank mark", () => {
     const plan = planAttendanceImport(
       sheet([
         ["2026-03-03", "Morning", "English", "L-1", "Ada", "Present"],
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Holiday"],
         ["2026-03-02", "Morning", "English", "L-1", "Ada", "Not recorded"],
       ]),
-      { groupName: "Morning", subjectTitle: "English" },
-      sessions,
+      scope,
+      days,
       people,
       [],
     );
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
-    expect(plan.plan.rows.map((item) => item.outcome)).toEqual(["invalid", "invalid", "skip"]);
-    expect(plan.plan.creates).toEqual([]);
+    expect(plan.plan.rows.map((item) => item.outcome)).toEqual(["create", "invalid", "skip"]);
+    expect(plan.plan.creates).toEqual([
+      { line: 2, sectionId: "section-1", takenOn: "2026-03-03", learnerId: "learner-1", status: "PRESENT" },
+    ]);
   });
 });
 
@@ -284,14 +283,14 @@ describe("import writes", () => {
     const empty = {
       latestStatus: async () => null,
       ensureDevice: async () => "device-1",
-      insertMarks: async (marks: { clientEventId: string }[]) => {
-        inserted.push(...marks.map((mark) => mark.clientEventId));
+      insertMarks: async (marks: { sectionId: string; takenOn: string; learnerId: string }[]) => {
+        inserted.push(...marks.map((mark) => importEventId(mark.sectionId, mark.takenOn, mark.learnerId)));
       },
     };
-    const creates = [{ line: 2, sessionId: "session-1", learnerId: "learner-1", status: "PRESENT" as const }];
+    const creates = [{ line: 2, sectionId: "section-1", takenOn: "2026-03-02", learnerId: "learner-1", status: "PRESENT" as const }];
     expect(await applyAttendanceRows(creates, empty, { id: "teacher-1", centerId: CENTRE }, new Date())).toBe(1);
-    expect(inserted).toEqual([importEventId("session-1", "learner-1")]);
-    expect(importEventId("session-1", "learner-1")).toBe(importEventId("session-1", "learner-1"));
+    expect(inserted).toEqual([importEventId("section-1", "2026-03-02", "learner-1")]);
+    expect(importEventId("section-1", "2026-03-02", "learner-1")).toBe(importEventId("section-1", "2026-03-02", "learner-1"));
 
     const blocked = {
       ...empty,

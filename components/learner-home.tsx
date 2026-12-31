@@ -23,13 +23,11 @@ export type LearnerSectionSummary = {
 
 export function LearnerHome({
   attendanceCount,
-  gradeCount,
   sections,
 }: {
   /// The greeting shows this code as a chip. This card does not repeat it.
   learnerCode: string;
   attendanceCount: number;
-  gradeCount: number;
   sections: LearnerSectionSummary[];
 }) {
   // Same order as the learner home helper: 0 is Work to do on the page,
@@ -40,7 +38,6 @@ export function LearnerHome({
   const sectionTone = homeToneAt("STUDENT", 3);
   const sectionColors = toneClasses[sectionTone];
   const attendancePhrase = `${attendanceCount} attendance mark${attendanceCount === 1 ? "" : "s"}`;
-  const gradePhrase = `${gradeCount} grade${gradeCount === 1 ? "" : "s"}`;
   return (
     <>
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -52,7 +49,7 @@ export function LearnerHome({
         </WidgetCard>
         <WidgetCard tone={recordTone} title="Your record" icon={PenLine}>
           <div className="flex h-full flex-1 flex-col">
-            <div className="grid flex-1 grid-cols-2 items-stretch gap-2 max-[319px]:grid-cols-1">
+            <div className="grid flex-1 grid-cols-1 items-stretch gap-2">
               <p className="flex h-full flex-col justify-center rounded-xl bg-white/70 p-3 dark:bg-white/10">
                 <span className="sr-only">{attendancePhrase}</span>
                 <span aria-hidden="true" className="text-3xl font-semibold leading-none">
@@ -60,15 +57,6 @@ export function LearnerHome({
                 </span>
                 <span aria-hidden="true" className="mt-1 text-sm leading-snug">
                   attendance marks
-                </span>
-              </p>
-              <p className="flex h-full flex-col justify-center rounded-xl bg-white/70 p-3 dark:bg-white/10">
-                <span className="sr-only">{gradePhrase}</span>
-                <span aria-hidden="true" className="text-3xl font-semibold leading-none">
-                  {gradeCount}
-                </span>
-                <span aria-hidden="true" className="mt-1 text-sm leading-snug">
-                  grades
                 </span>
               </p>
             </div>

@@ -3,7 +3,7 @@ import type { SpreadsheetKind } from "@/lib/spreadsheet/build";
 import { spreadsheetFailureResponse, spreadsheetFileResponse } from "@/lib/spreadsheet/http";
 import { loadSpreadsheetFile } from "@/lib/spreadsheet/load";
 
-const KINDS = new Set<SpreadsheetKind>(["roster", "attendance", "gradebook"]);
+const KINDS = new Set<SpreadsheetKind>(["roster", "attendance"]);
 
 export async function GET(request: Request, context: { params: Promise<{ kind: string }> }): Promise<Response> {
   const { kind } = await context.params;

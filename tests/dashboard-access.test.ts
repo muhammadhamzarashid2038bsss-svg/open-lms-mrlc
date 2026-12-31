@@ -3,7 +3,6 @@ import { loadActor } from "../lib/auth/load-actor";
 import type { Actor } from "../lib/auth/permissions";
 import { loadCenterPerformance, loadLearnerPerformance, loadSectionPerformance } from "../lib/data/dashboard";
 import { prisma } from "../lib/db";
-import { compareAttendanceOrder } from "../lib/lms/attendance";
 import { assertConnectedTestDatabase } from "../lib/test-db/connect";
 
 const now = new Date("2026-11-11T12:00:00.000Z");
@@ -99,23 +98,11 @@ describe("dashboard authorization and seeded counts", () => {
       where: { sectionId: morningId, learnerId: morningLearnerId, status: "ACTIVE" },
       select: { enrolledOn: true, withdrawnOn: true },
     });
-    const sessions = await prisma.classSession.findMany({
+    const registers = await prisma.dailyClassAttendance.findMany({
       where: { sectionId: morningId },
-      select: { id: true, status: true, startsAt: true, title: true },
+      select: { id: true, takenOn: true, marks: { where: { learnerId: morningLearnerId }, select: { status: true } } },
     });
-    const events = await prisma.attendanceRecord.findMany({
-      where: { learnerId: morningLearnerId, sessionId: { in: sessions.map((session) => session.id) } },
-      select: {
-        id: true,
-        sessionId: true,
-        status: true,
-        syncedAt: true,
-        createdAt: true,
-        clientEventId: true,
-        receiptOrder: true,
-      },
-    });
-    const hand = handAttendance(sessions, events, now, enrollment.enrolledOn, enrollment.withdrawnOn);
+    const hand = handDaily(registers, enrollment.enrolledOn, enrollment.withdrawnOn);
     expect(page.learner.attendance.eligibleSessions).toBe(hand.eligible);
     expect(page.learner.attendance.present).toBe(hand.present);
     expect(page.learner.attendance.late).toBe(hand.late);
@@ -124,19 +111,7 @@ describe("dashboard authorization and seeded counts", () => {
     expect(page.learner.attendance.unmarked).toBe(hand.unmarked);
     expect(page.learner.attendance.confirmedLabel).toBe(hand.confirmedLabel);
     expect(page.learner.attendance.coverageLabel).toBe(hand.coverageLabel);
-    expect(page.learner.sessions.some((session) => session.statusLabel === "Absent" && session.title.toLowerCase().includes("cancelled"))).toBe(false);
-
-    const demoSessions = sessions.filter((session) => session.title.startsWith("Demo session"));
-    const demoHand = handAttendance(demoSessions, events, now, enrollment.enrolledOn, enrollment.withdrawnOn);
-    expect(demoSessions).toHaveLength(12);
-    expect(demoHand.eligible).toBe(11);
-    expect(demoHand.present).toBe(7);
-    expect(demoHand.absent).toBe(4);
-    expect(demoHand.late).toBe(0);
-    expect(demoHand.excused).toBe(0);
-    expect(demoHand.unmarked).toBe(0);
-    expect(demoHand.confirmedLabel).toBe("63.6%");
-    expect(demoHand.coverageLabel).toBe("100.0%");
+    expect(page.learner.sessions.every((session) => session.title === "Class register")).toBe(true);
 
     const photo = page.learner.rows.find((row) => row.title === "Demo photo homework");
     const paper = page.learner.rows.find((row) => row.title === "Demo paper homework 1");
@@ -188,18 +163,8 @@ describe("dashboard authorization and seeded counts", () => {
   });
 });
 
-function handAttendance(
-  sessions: { id: string; status: string; startsAt: Date }[],
-  events: {
-    id: string;
-    sessionId: string;
-    status: string;
-    syncedAt: Date;
-    createdAt: Date;
-    clientEventId: string;
-    receiptOrder: bigint | null;
-  }[],
-  at: Date,
+function handDaily(
+  registers: { takenOn: Date; marks: { status: string }[] }[],
   enrolledOn: Date,
   withdrawnOn: Date | null,
 ) {
@@ -209,16 +174,12 @@ function handAttendance(
   let excused = 0;
   let unmarked = 0;
   let eligible = 0;
-  for (const session of sessions) {
-    if (session.status === "CANCELLED" || session.startsAt.getTime() > at.getTime()) continue;
-    if (session.status !== "HELD" && session.status !== "SCHEDULED") continue;
-    const day = civilUtc(session.startsAt);
+  for (const register of registers) {
+    const day = civilUtc(register.takenOn);
     if (day < civilUtc(enrolledOn)) continue;
     if (withdrawnOn && day > civilUtc(withdrawnOn)) continue;
     eligible += 1;
-    const marks = events.filter((event) => event.sessionId === session.id);
-    marks.sort(compareAttendanceOrder);
-    const current = marks.at(-1);
+    const current = register.marks[0];
     if (!current) unmarked += 1;
     else if (current.status === "PRESENT") present += 1;
     else if (current.status === "LATE") late += 1;

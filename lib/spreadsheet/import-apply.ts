@@ -25,13 +25,13 @@ export type RosterWrite = {
 };
 
 export type AttendanceWrite = {
-  latestStatus(sessionId: string, learnerId: string): Promise<string | null>;
+  latestStatus(sectionId: string, takenOn: string, learnerId: string): Promise<string | null>;
   ensureDevice(centerId: string, actorId: string, now: Date): Promise<string>;
   insertMarks(
     marks: {
-      clientEventId: string;
+      sectionId: string;
+      takenOn: string;
       learnerId: string;
-      sessionId: string;
       status: AttendanceStatusName;
       deviceId: string;
       recordedById: string;
@@ -40,10 +40,10 @@ export type AttendanceWrite = {
   ): Promise<void>;
 };
 
-/// Stable for one learner and class, so a repeated confirmation hits the
-/// unique save id instead of adding a second event.
-export function importEventId(sessionId: string, learnerId: string): string {
-  const hex = createHash("sha256").update(`spreadsheet:${sessionId}:${learnerId}`).digest("hex").slice(0, 32);
+/// Stable for one learner and class day, so a repeated confirmation hits the
+/// same daily register mark instead of adding a second event.
+export function importEventId(sectionId: string, takenOn: string, learnerId: string): string {
+  const hex = createHash("sha256").update(`spreadsheet:${sectionId}:${takenOn}:${learnerId}`).digest("hex").slice(0, 32);
   return `imp${hex}`;
 }
 
@@ -73,16 +73,16 @@ export async function applyAttendanceRows(
   now: Date,
 ): Promise<number> {
   for (const row of rows) {
-    const current = await write.latestStatus(row.sessionId, row.learnerId);
+    const current = await write.latestStatus(row.sectionId, row.takenOn, row.learnerId);
     if (current) throw new ImportAbort();
   }
   if (rows.length === 0) return 0;
   const deviceId = await write.ensureDevice(actor.centerId, actor.id, now);
   await write.insertMarks(
     rows.map((row) => ({
-      clientEventId: importEventId(row.sessionId, row.learnerId),
+      sectionId: row.sectionId,
+      takenOn: row.takenOn,
       learnerId: row.learnerId,
-      sessionId: row.sessionId,
       status: row.status,
       deviceId,
       recordedById: actor.id,

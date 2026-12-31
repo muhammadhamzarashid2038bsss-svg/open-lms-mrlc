@@ -62,7 +62,7 @@ export function DirectorDashboard({
         <h2 id="timetables-heading" className="text-xl font-semibold">
           Weekly timetables
         </h2>
-        <p className="text-lg leading-7">Choose Take attendance on a class to mark who came.</p>
+        <p className="text-lg leading-7">Use Take today’s attendance to mark who came.</p>
         {sections.length === 0 ? <p className="text-lg">No sections yet.</p> : null}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {sections.map((section) => (

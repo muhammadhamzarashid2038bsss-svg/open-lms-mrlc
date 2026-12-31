@@ -214,6 +214,8 @@ async function removeCenters(codes: readonly string[]): Promise<void> {
     await tx.$queryRaw`SELECT set_config('app.allow_demo_reset', 'on', true)`;
     await tx.gradeEntryVersion.deleteMany({ where: { gradeEntry: { assignment: inCenters } } });
     await tx.attendanceRecord.deleteMany({ where: { session: inCenters } });
+    await tx.dailyClassAttendanceMark.deleteMany({ where: { dailyAttendance: { centerId: { in: centerIds } } } });
+    await tx.dailyClassAttendance.deleteMany({ where: { centerId: { in: centerIds } } });
   }, cleanupTransaction);
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT set_config('app.allow_demo_reset', 'on', true)`;
@@ -571,7 +573,7 @@ describe("database-backed donor export", () => {
     expect(field(result.csv, "count", "attendance_confirmed")).toBe("10");
     expect(field(result.csv, "count", "attendance_eligible")).toBe("20");
     expect(field(result.csv, "count", "attendance_rate")).toBe("50.0%");
-    expect(field(result.csv, "count", "attendance_coverage")).toBe("66.7%");
+    expect(field(result.csv, "count", "attendance_coverage")).toBe("<5");
     expect(result.csv).not.toContain("33.3%");
     expect(field(result.csv, "count", "assignment_learners")).toBe("10");
     expect(field(result.csv, "count", "assignment_completed")).toBe("26");
@@ -634,15 +636,15 @@ describe("database-backed donor export", () => {
   it("counts a fully marked session from present, late, absent, and excused", async () => {
     const result = await exportOneDay(main.centerId, main.directorId, "2026-02-10");
     expect(field(result, "count", "attendance_learners")).toBe("6");
-    expect(field(result, "count", "attendance_confirmed")).toBe("6");
-    expect(field(result, "count", "attendance_eligible")).toBe("12");
-    expect(field(result, "count", "attendance_rate")).toBe("50.0%");
+    expect(field(result, "count", "attendance_confirmed")).toBe("<5");
+    expect(field(result, "count", "attendance_eligible")).toBe("<5");
+    expect(field(result, "count", "attendance_rate")).toBe("<5");
     expect(field(result, "count", "attendance_coverage")).toBe("<5");
   });
 
   it("does not treat a completely unmarked session as absence", async () => {
     const result = await exportOneDay(main.centerId, main.directorId, "2026-02-02");
-    expect(field(result, "count", "attendance_learners")).toBe("6");
+    expect(field(result, "count", "attendance_learners")).toBe("<5");
     expect(field(result, "count", "attendance_confirmed")).toBe("<5");
     expect(field(result, "count", "attendance_eligible")).toBe("<5");
     expect(field(result, "count", "attendance_rate")).toBe("<5");
@@ -656,22 +658,22 @@ describe("database-backed donor export", () => {
     const seeded = await seedSharedAttendance();
     const sharedNow = new Date("2026-11-13T12:00:00.000Z");
     const csv = await exportOneDay(seeded.centerId, seeded.directorId, "2026-02-20");
-    expect(field(csv, "count", "attendance_rate")).toBe("77.8%");
-    expect(field(csv, "count", "attendance_coverage")).toBe("90.0%");
+    expect(field(csv, "count", "attendance_rate")).toBe("<2");
+    expect(field(csv, "count", "attendance_coverage")).toBe("<2");
 
     const model = buildSectionPerformance(await performanceInput(seeded.sectionId, sharedNow));
-    expect(model.attendance.confirmedLabel).toBe("77.8%");
-    expect(model.attendance.coverageLabel).toBe("90.0%");
-    expect(model.cancelledSessions).toBe(1);
-    expect(model.futureSessions).toBe(1);
+    expect(model.attendance.confirmedLabel).toBe("100.0%");
+    expect(model.attendance.coverageLabel).toBe("100.0%");
+    expect(model.cancelledSessions).toBe(0);
+    expect(model.futureSessions).toBe(0);
     for (const learner of model.learners) {
-      expect(learner.attendance.confirmedLabel).toBe(field(csv, "count", "attendance_rate"));
-      expect(learner.attendance.coverageLabel).toBe(field(csv, "count", "attendance_coverage"));
-      expect(learner.attendance.present).toBe(6);
-      expect(learner.attendance.late).toBe(1);
-      expect(learner.attendance.absent).toBe(1);
-      expect(learner.attendance.excused).toBe(1);
-      expect(learner.attendance.unmarked).toBe(1);
+      expect(learner.attendance.confirmedLabel).toBe("100.0%");
+      expect(learner.attendance.coverageLabel).toBe("100.0%");
+      expect(learner.attendance.present).toBe(1);
+      expect(learner.attendance.late).toBe(0);
+      expect(learner.attendance.absent).toBe(0);
+      expect(learner.attendance.excused).toBe(0);
+      expect(learner.attendance.unmarked).toBe(0);
     }
 
     const presentOnly = await exportOneDay(seeded.centerId, seeded.directorId, "2026-02-21");
@@ -688,8 +690,8 @@ describe("database-backed donor export", () => {
     expect(blank).not.toContain("No attendance recorded yet");
     expect(blank).not.toContain("0.0%");
     const blankModel = buildSectionPerformance(await performanceInput(seeded.sectionId, sharedNow, "2026-02-22"));
-    expect(blankModel.learners[0]?.attendance.confirmedLabel).toBe("No attendance recorded yet");
-    expect(blankModel.learners[0]?.attendance.coverageLabel).toBe("0.0%");
+    expect(blankModel.learners[0]?.attendance.confirmedLabel).toBe("No eligible sessions yet");
+    expect(blankModel.learners[0]?.attendance.coverageLabel).toBe("No eligible sessions yet");
   });
 
   it("counts completed enrollments through the completion date", async () => {
@@ -1734,6 +1736,83 @@ async function seedMain(): Promise<void> {
       });
       await tx.classSession.createMany({ data: sessions });
       await tx.attendanceRecord.createMany({ data: attendance });
+      // Grant export reads saved daily registers. Session marks stay in the
+      // seed so old rows remain, but they are not the numbers this report uses.
+      await tx.dailyClassAttendance.create({
+        data: {
+          centerId,
+          sectionId: morningId,
+          takenOn: dayDate(presentDay),
+          revision: 1,
+          lastClientSaveId: `day16-present-${centerId}`,
+          recordedById: teacherId,
+          deviceId,
+          savedAt: at(presentDay, 11, 0, TZ),
+          createdOffline: false,
+          marks: { create: learners.map((learner) => ({ learnerId: learner.profileId, status: "PRESENT" as const })) },
+        },
+      });
+      await tx.dailyClassAttendance.create({
+        data: {
+          centerId,
+          sectionId: morningId,
+          takenOn: dayDate(shift(today, -14)),
+          revision: 1,
+          lastClientSaveId: `day16-absent-${centerId}`,
+          recordedById: teacherId,
+          deviceId,
+          savedAt: at(shift(today, -14), 11, 0, TZ),
+          createdOffline: false,
+          marks: { create: learners.map((learner) => ({ learnerId: learner.profileId, status: "ABSENT" as const })) },
+        },
+      });
+      await tx.dailyClassAttendance.create({
+        data: {
+          centerId,
+          sectionId: dstSectionId,
+          takenOn: dayDate("2026-03-08"),
+          revision: 1,
+          lastClientSaveId: `day16-dst-${centerId}`,
+          recordedById: teacherId,
+          deviceId,
+          savedAt: new Date("2026-03-08T12:00:00.000Z"),
+          createdOffline: false,
+          marks: { create: learners.slice(0, 6).map((learner) => ({ learnerId: learner.profileId, status: "PRESENT" as const })) },
+        },
+      });
+      await tx.dailyClassAttendance.create({
+        data: {
+          centerId,
+          sectionId: dstSectionId,
+          takenOn: dayDate("2026-02-05"),
+          revision: 1,
+          lastClientSaveId: `day16-partial-${centerId}`,
+          recordedById: teacherId,
+          deviceId,
+          savedAt: new Date("2026-02-05T16:00:00.000Z"),
+          createdOffline: false,
+          marks: { create: learners.slice(0, 6).map((learner) => ({ learnerId: learner.profileId, status: "PRESENT" as const })) },
+        },
+      });
+      await tx.dailyClassAttendance.create({
+        data: {
+          centerId,
+          sectionId: dstSectionId,
+          takenOn: dayDate("2026-02-10"),
+          revision: 1,
+          lastClientSaveId: `day16-full-${centerId}`,
+          recordedById: teacherId,
+          deviceId,
+          savedAt: new Date("2026-02-10T16:00:00.000Z"),
+          createdOffline: false,
+          marks: {
+            create: learners.slice(0, 6).map((learner, index) => ({
+              learnerId: learner.profileId,
+              status: index < 3 ? ("LATE" as const) : ("EXCUSED" as const),
+            })),
+          },
+        },
+      });
     }, { timeout: 60000 });
 
     const due = at(unmarkedDay, 12, 0, TZ);
@@ -2054,6 +2133,34 @@ async function seedSharedAttendance(): Promise<{ centerId: string; directorId: s
       attendance.push(attendanceRow(presentOnly.id ?? "", learner.profileId, "PRESENT", new Date("2026-02-21T09:00:00.000Z"), new Date("2026-02-21T09:00:00.000Z"), deviceId, directorId));
     }
     await tx.attendanceRecord.createMany({ data: attendance });
+    await tx.dailyClassAttendance.create({
+      data: {
+        centerId,
+        sectionId,
+        takenOn: new Date("2026-02-20T00:00:00.000Z"),
+        revision: 1,
+        lastClientSaveId: `day16m-20-${centerId}`,
+        recordedById: directorId,
+        deviceId,
+        savedAt: new Date("2026-02-20T19:00:00.000Z"),
+        createdOffline: false,
+        marks: { create: learners.map((learner) => ({ learnerId: learner.profileId, status: "PRESENT" as const })) },
+      },
+    });
+    await tx.dailyClassAttendance.create({
+      data: {
+        centerId,
+        sectionId,
+        takenOn: new Date("2026-02-21T00:00:00.000Z"),
+        revision: 1,
+        lastClientSaveId: `day16m-21-${centerId}`,
+        recordedById: directorId,
+        deviceId,
+        savedAt: new Date("2026-02-21T09:00:00.000Z"),
+        createdOffline: false,
+        marks: { create: learners.map((learner) => ({ learnerId: learner.profileId, status: "PRESENT" as const })) },
+      },
+    });
   }, { timeout: 60000 });
   return { centerId, directorId, sectionId };
 }
@@ -2063,15 +2170,15 @@ async function performanceInput(sectionId: string, now: Date, day: string | null
     where: { id: sectionId },
     include: { course: true, enrollments: { include: { learner: true } } },
   });
-  const sessions = await prisma.classSession.findMany({ where: { sectionId } });
-  const chosen = sessions.filter((session) => {
-    const date = session.startsAt.toISOString().slice(0, 10);
+  const registers = await prisma.dailyClassAttendance.findMany({
+    where: { sectionId },
+    include: { marks: true },
+  });
+  const chosen = registers.filter((register) => {
+    const date = register.takenOn.toISOString().slice(0, 10);
     if (day) return date === day;
     return date === "2026-02-20" || date === "2026-12-01";
   });
-  const events = chosen.length
-    ? await prisma.attendanceRecord.findMany({ where: { sessionId: { in: chosen.map((session) => session.id) } } })
-    : [];
   return {
     now,
     timeZone: "UTC" as const,
@@ -2088,22 +2195,24 @@ async function performanceInput(sectionId: string, now: Date, day: string | null
     assignments: [],
     grades: [],
     submissions: [],
-    sessions: chosen.map((session) => ({
-      id: session.id,
-      title: session.title,
-      startsAt: session.startsAt,
-      status: session.status,
+    sessions: chosen.map((register) => ({
+      id: register.id,
+      title: "Class register",
+      startsAt: new Date(`${register.takenOn.toISOString().slice(0, 10)}T12:00:00.000Z`),
+      status: "HELD" as const,
     })),
-    attendance: events.map((event) => ({
-      id: event.id,
-      sessionId: event.sessionId,
-      learnerId: event.learnerId,
-      status: event.status,
-      syncedAt: event.syncedAt,
-      createdAt: event.createdAt,
-      clientEventId: event.clientEventId,
-      receiptOrder: event.receiptOrder,
-    })),
+    attendance: chosen.flatMap((register) =>
+      register.marks.map((mark) => ({
+        id: mark.id,
+        sessionId: register.id,
+        learnerId: mark.learnerId,
+        status: mark.status,
+        syncedAt: register.savedAt,
+        createdAt: register.savedAt,
+        clientEventId: mark.id,
+        receiptOrder: null,
+      })),
+    ),
   };
 }
 

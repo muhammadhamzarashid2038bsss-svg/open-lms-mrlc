@@ -650,7 +650,7 @@ async function resolveHandoffOffering(
 export async function reassignSectionTeacher(
   actor: Actor,
   input: { sectionId?: string; offeringId?: string; outgoingTeacherId: string; incomingTeacherId: string | null; now?: Date },
-): Promise<{ status: "saved"; reportId: string; sameDayAccess: boolean } | { status: "unchanged" } | { status: "hidden" } | { status: "invalid"; message: string }> {
+): Promise<{ status: "saved"; sameDayAccess: boolean } | { status: "unchanged" } | { status: "hidden" } | { status: "invalid"; message: string }> {
   if (!actor.active || !isUuid(input.outgoingTeacherId)) return { status: "hidden" };
   if (!input.offeringId && !input.sectionId) return { status: "hidden" };
   if (input.offeringId && !isUuid(input.offeringId)) return { status: "hidden" };
@@ -683,16 +683,14 @@ export async function reassignSectionTeacher(
         return { status: "invalid" as const, message: RETIRED_OFFERING };
       }
       const today = utcDay(now);
-      const sourceKey = `assignment:${assignment.id}`;
-      // A same-day end stays current until that UTC day is over, so a second
-      // request still sees the assignment. The source key is what stops a second pack.
+      // Reassignment changes who teaches. It does not create a handoff report.
       // This path must not set accessClosed. That flag is only for a switch-off.
-      const packed = await tx.handoffReport.findFirst({
-        where: { offeringId: offering.offeringId, reason: "SECTION_REASSIGNED", sourceKey },
-        select: { id: true },
-      });
-      if (packed) return { status: "unchanged" as const };
       const endsOn = reassignmentEndDate(assignment.startsOn, now);
+      // A same-day assignment stays current until tomorrow. A second request
+      // must not end it again or add another teacher.
+      if (assignment.endsOn && utcDay(assignment.endsOn).getTime() === endsOn.getTime()) {
+        return { status: "unchanged" as const };
+      }
       if (input.incomingTeacherId) {
         const incoming = await tx.user.findUnique({
           where: { id: input.incomingTeacherId },
@@ -732,18 +730,8 @@ export async function reassignSectionTeacher(
           now,
         });
       }
-      const report = await writeReport(tx, actor, {
-        sectionId: section.id,
-        offeringId: offering.offeringId,
-        outgoingTeacherId: input.outgoingTeacherId,
-        reason: "SECTION_REASSIGNED",
-        sourceKey,
-        explicitIncomingId: input.incomingTeacherId,
-        now,
-      });
       return {
         status: "saved" as const,
-        reportId: report.id,
         sameDayAccess: endsOn.getTime() === utcDay(assignment.startsOn).getTime(),
       };
     }, { timeout: 20000 });

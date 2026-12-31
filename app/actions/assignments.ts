@@ -21,6 +21,6 @@ export async function createAssignmentAction(_prev: FormState, formData: FormDat
     maxPoints: String(formData.get("maxPoints") ?? ""),
   });
   if (!result.ok) return { error: result.message };
-  if (offeringId) redirect(`/teacher/offerings/${offeringId}/gradebook`);
-  redirect(`/teacher/sections/${sectionId}/gradebook`);
+  if (offeringId) redirect(`/teacher/offerings/${offeringId}`);
+  redirect("/teacher/sections");
 }

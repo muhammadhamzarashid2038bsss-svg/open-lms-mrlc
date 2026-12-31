@@ -265,3 +265,85 @@ export async function saveDailyAttendance(actor: Actor, input: DailySaveInput): 
 export function takenOnFromRow(value: Date): string {
   return isoDateFromDb(value);
 }
+
+/// Spreadsheet import writes onto the daily class register. A day with no
+/// sheet gets a new one. An existing mark is left as it is. Historical dates
+/// are allowed here because a paper register may be typed in later.
+export async function writeDailyImportMarks(
+  actor: Actor,
+  marks: {
+    sectionId: string;
+    takenOn: string;
+    learnerId: string;
+    status: DailyMark["status"];
+    deviceId: string;
+    recordedAt: Date;
+  }[],
+): Promise<void> {
+  const byDay = new Map<string, typeof marks>();
+  for (const mark of marks) {
+    const key = `${mark.sectionId}:${mark.takenOn}`;
+    const list = byDay.get(key) ?? [];
+    list.push(mark);
+    byDay.set(key, list);
+  }
+  await prisma.$transaction(async (tx) => {
+    for (const dayMarks of byDay.values()) {
+      const first = dayMarks[0];
+      if (!first) continue;
+      const takenOnDate = dateOnlyUtc(first.takenOn);
+      const section = await tx.section.findUnique({
+        where: { id: first.sectionId },
+        select: { id: true, centerId: true },
+      });
+      if (!section || section.centerId !== actor.centerId) throw new Error("import-section");
+      const existing = await tx.dailyClassAttendance.findUnique({
+        where: { sectionId_takenOn: { sectionId: section.id, takenOn: takenOnDate } },
+        select: { id: true, revision: true, marks: { select: { learnerId: true, status: true } } },
+      });
+      if (!existing) {
+        await tx.dailyClassAttendance.create({
+          data: {
+            centerId: section.centerId,
+            sectionId: section.id,
+            takenOn: takenOnDate,
+            revision: 1,
+            lastClientSaveId: `imp-${section.id.slice(0, 8)}-${first.takenOn}-${crypto.randomUUID().slice(0, 8)}`,
+            recordedById: actor.id,
+            deviceId: first.deviceId,
+            savedAt: first.recordedAt,
+            createdOffline: false,
+            marks: {
+              create: dayMarks.map((mark) => ({
+                learnerId: mark.learnerId,
+                status: mark.status,
+                reasonCode: null,
+              })),
+            },
+          },
+        });
+        continue;
+      }
+      const have = new Set(existing.marks.map((mark) => mark.learnerId));
+      const fresh = dayMarks.filter((mark) => !have.has(mark.learnerId));
+      if (fresh.length === 0) continue;
+      await tx.dailyClassAttendanceMark.createMany({
+        data: fresh.map((mark) => ({
+          dailyAttendanceId: existing.id,
+          learnerId: mark.learnerId,
+          status: mark.status,
+          reasonCode: null,
+        })),
+      });
+      await tx.dailyClassAttendance.update({
+        where: { id: existing.id },
+        data: {
+          revision: existing.revision + 1,
+          recordedById: actor.id,
+          deviceId: first.deviceId,
+          savedAt: first.recordedAt,
+        },
+      });
+    }
+  });
+}

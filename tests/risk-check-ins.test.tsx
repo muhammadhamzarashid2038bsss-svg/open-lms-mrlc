@@ -163,7 +163,9 @@ describe("check-in suggestion layout", () => {
     expect(before.indexOf("Moe Below")).toBeLessThan(before.indexOf("2 learners don't have enough records yet"));
     expect(before).not.toContain("Ann Missing");
     expect(before).not.toContain("Bea Missing");
-    expect(before).toContain("Absence run 6. 5 of 11 files missing. Grades from 92 to 50");
+    expect(before).toContain("Absence run 6");
+    expect(before).not.toContain("files missing");
+    expect(before).not.toContain("Grades from");
     expect(before).not.toContain("This is not a prediction.");
     expect(container.querySelector("[aria-label='Score 83.6 of 100. Watch is 40. High is 70.']")).toBeTruthy();
     const why = [...container.querySelectorAll("button")].find((button) => button.textContent === "Why this suggestion?");

@@ -5,23 +5,14 @@
 
 import "server-only";
 
-import { Prisma } from "../../generated/prisma/client";
 import type { Actor } from "../auth/permissions";
 import { prisma } from "../db";
 import { isAttendanceStatus } from "../lms/attendance";
-import {
-  addCalendarDays,
-  displayTimeZone,
-  formatCivilDate,
-  localDateOfInstant,
-  parseIsoDate,
-  zonedDateTimeToUtc,
-} from "../lms/timetable";
+import { displayTimeZone, formatCivilDate, localDateOfInstant } from "../lms/timetable";
 import { beginSpreadsheetExport, gateSpreadsheetExport, spreadsheetTarget, type SpreadsheetFailure } from "./access";
 import {
   attendanceWindow,
   buildAttendanceFile,
-  buildGradebookFile,
   buildRosterFile,
   type AttendanceMark,
   type SpreadsheetFile,
@@ -111,69 +102,27 @@ export async function loadSpreadsheetFile(
     };
   }
   if (kind === "gradebook") {
-    const [assignments, enrollments, marks] = await Promise.all([
-      prisma.assignment.findMany({
-        where: { offeringId: offering.id },
-        orderBy: { title: "asc" },
-        select: { id: true, title: true, maxPoints: true },
-      }),
-      prisma.enrollment.findMany({
-        where: { sectionId: offering.section.id },
-        select: { learner: { select: { id: true, learnerCode: true, displayName: true } } },
-      }),
-      prisma.gradeEntry.findMany({
-        where: { assignment: { offeringId: offering.id } },
-        select: {
-          assignmentId: true,
-          learnerId: true,
-          points: true,
-          learner: { select: { learnerCode: true, displayName: true } },
-        },
-      }),
-    ]);
-    return {
-      ok: true,
-      file: buildGradebookFile({
-        ...names,
-        assignments: assignments.map((assignment) => ({
-          id: assignment.id,
-          title: assignment.title,
-          maxPoints: pointsText(assignment.maxPoints),
-        })),
-        learners: enrollments.map((enrollment) => enrollment.learner),
-        marks: marks.map((mark) => ({
-          assignmentId: mark.assignmentId,
-          learnerId: mark.learnerId,
-          learnerCode: mark.learner.learnerCode,
-          displayName: mark.learner.displayName,
-          points: pointsText(mark.points),
-        })),
-      }),
-    };
+    return { ok: false, status: 403, message: "The gradebook spreadsheet is hidden.", code: "denied" };
   }
 
   const window = attendanceWindow(query.from, query.to);
   if (!window.ok) return window;
-  const bounds = centreBounds(window.from, window.to, offering.section.center.timezone);
-  if (!bounds) {
-    return { ok: false, status: 400, message: "The date range could not be read for this centre.", code: "dates" };
-  }
-  const sessions = await prisma.classSession.findMany({
-    where: { offeringId: offering.id, startsAt: { gte: bounds.start, lt: bounds.end } },
-    orderBy: { startsAt: "asc" },
-    select: { id: true, startsAt: true, status: true },
-  });
-  const records = await prisma.attendanceRecord.findMany({
-    where: { sessionId: { in: sessions.map((session) => session.id) } },
+  const registers = await prisma.dailyClassAttendance.findMany({
+    where: {
+      sectionId: offering.section.id,
+      takenOn: { gte: new Date(`${window.from}T00:00:00.000Z`), lte: new Date(`${window.to}T00:00:00.000Z`) },
+    },
+    orderBy: { takenOn: "asc" },
     select: {
-      sessionId: true,
-      learnerId: true,
-      status: true,
-      receiptOrder: true,
-      syncedAt: true,
-      createdAt: true,
-      clientEventId: true,
-      learner: { select: { learnerCode: true, displayName: true } },
+      takenOn: true,
+      savedAt: true,
+      marks: {
+        select: {
+          learnerId: true,
+          status: true,
+          learner: { select: { learnerCode: true, displayName: true } },
+        },
+      },
     },
   });
   const enrollments = await prisma.enrollment.findMany({
@@ -186,23 +135,6 @@ export async function loadSpreadsheetFile(
       learner: { select: { id: true, learnerCode: true, displayName: true } },
     },
   });
-  const marksBySession = new Map<string, AttendanceMark[]>();
-  for (const record of records) {
-    if (!isAttendanceStatus(record.status)) continue;
-    const list = marksBySession.get(record.sessionId) ?? [];
-    list.push({
-      learnerId: record.learnerId,
-      learnerCode: record.learner.learnerCode,
-      displayName: record.learner.displayName,
-      status: record.status,
-      receiptOrder: record.receiptOrder,
-      syncedAt: record.syncedAt,
-      createdAt: record.createdAt,
-      clientEventId: record.clientEventId,
-    });
-    marksBySession.set(record.sessionId, list);
-  }
-  const zone = centreZone(offering.section.center.timezone);
   return {
     ok: true,
     file: buildAttendanceFile({
@@ -218,17 +150,25 @@ export async function loadSpreadsheetFile(
         withdrawnOn: enrollment.withdrawnOn ? utcDay(enrollment.withdrawnOn) : null,
         completedOn: enrollment.completedOn ? utcDay(enrollment.completedOn) : null,
       })),
-      sessions: sessions.flatMap((session) => {
-        const sessionDate = localDateOfInstant(session.startsAt, zone);
-        if (!sessionDate) return [];
-        return [
-          {
-            sessionDate: formatCivilDate(sessionDate),
-            cancelled: session.status === "CANCELLED",
-            marks: marksBySession.get(session.id) ?? [],
-          },
-        ];
-      }),
+      sessions: registers.map((register) => ({
+        sessionDate: register.takenOn.toISOString().slice(0, 10),
+        cancelled: false,
+        marks: register.marks.flatMap((mark) => {
+          if (!isAttendanceStatus(mark.status)) return [];
+          return [
+            {
+              learnerId: mark.learnerId,
+              learnerCode: mark.learner.learnerCode,
+              displayName: mark.learner.displayName,
+              status: mark.status,
+              receiptOrder: null,
+              syncedAt: register.savedAt,
+              createdAt: register.savedAt,
+              clientEventId: mark.learnerId,
+            } satisfies AttendanceMark,
+          ];
+        }),
+      })),
     }),
   };
 }
@@ -250,10 +190,6 @@ function choiceLabel(row: {
   return { id: row.id, label: row.active ? label : `${label} (closed)` };
 }
 
-function pointsText(value: Prisma.Decimal | string | number): string {
-  return new Prisma.Decimal(value).toFixed(2);
-}
-
 function utcDay(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
@@ -266,15 +202,4 @@ function centreToday(timeZone: string): string {
   const zone = centreZone(timeZone);
   const local = localDateOfInstant(new Date(), zone);
   return local ? formatCivilDate(local) : new Date().toISOString().slice(0, 10);
-}
-
-function centreBounds(from: string, to: string, timeZone: string): { start: Date; end: Date } | null {
-  const zone = centreZone(timeZone);
-  const startDay = parseIsoDate(from);
-  const endDay = parseIsoDate(to);
-  if (!startDay || !endDay) return null;
-  const start = zonedDateTimeToUtc({ ...startDay, hour: 0, minute: 0 }, zone);
-  const end = zonedDateTimeToUtc({ ...addCalendarDays(endDay, 1), hour: 0, minute: 0 }, zone);
-  if (!start || !end) return null;
-  return { start, end };
 }

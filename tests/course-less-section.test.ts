@@ -51,6 +51,8 @@ describe("course-less learner groups stay visible", () => {
     await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT set_config('app.allow_demo_reset', 'on', true)`;
       await tx.attendanceRecord.deleteMany({ where: { session: inSection } });
+      await tx.dailyClassAttendanceMark.deleteMany({ where: { dailyAttendance: { centerId } } });
+      await tx.dailyClassAttendance.deleteMany({ where: { centerId } });
       await tx.gradeEntryVersion.deleteMany({ where: { gradeEntry: { assignment: inSection } } });
       await tx.auditLog.deleteMany({ where: { centerId } });
     });
@@ -405,21 +407,39 @@ describe("course-less learner groups stay visible", () => {
   });
 
   it("keeps course-less meetings and marks in the centre export without private text", async () => {
-    const loaded = await prisma.$transaction((tx) =>
+    const device = await prisma.device.findFirstOrThrow({ where: { centerId: ids.centerA }, select: { id: true } });
+    const register = await prisma.dailyClassAttendance.create({
+      data: {
+        centerId: ids.centerA,
+        sectionId: ids.oneGroup,
+        takenOn: new Date("2026-06-15T00:00:00.000Z"),
+        revision: 1,
+        lastClientSaveId: `course-less-daily-${ids.oneGroup}`,
+        recordedById: ids.teacher,
+        deviceId: device.id,
+        savedAt: new Date("2026-06-15T10:00:00.000Z"),
+        createdOffline: false,
+        marks: { create: { learnerId: ids.learnerId, status: "PRESENT" } },
+      },
+      select: { id: true },
+    });
+    const reloaded = await prisma.$transaction((tx) =>
       loadExportFacts(tx, { centerId: ids.centerA, timeZone: "UTC", genderEnabled: false, now: new Date("2026-06-15T12:00:00.000Z") }),
     );
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    const sessionKeys = loaded.facts.classes.map((row) => row.sessionKey);
-    expect(sessionKeys).toContain(ids.englishSession);
-    expect(sessionKeys).toContain(ids.mathsSession);
+    expect(reloaded.ok).toBe(true);
+    if (!reloaded.ok) return;
+    const sessionKeys = reloaded.facts.classes.map((row) => row.sessionKey);
+    expect(sessionKeys).toContain(register.id);
+    expect(sessionKeys).not.toContain(ids.englishSession);
+    expect(sessionKeys).not.toContain(ids.mathsSession);
     expect(sessionKeys).not.toContain(ids.otherSession);
-    expect(loaded.facts.classes.filter((row) => row.sessionKey === ids.englishSession).every((row) => row.sectionKey === ids.oneGroup)).toBe(true);
-    const taskKeys = loaded.facts.tasks.map((row) => row.taskKey);
+    expect(reloaded.facts.classes.every((row) => row.sectionKey === ids.oneGroup)).toBe(true);
+    expect(reloaded.facts.classes.some((row) => row.sectionKey === ids.otherGroup)).toBe(false);
+    const taskKeys = reloaded.facts.tasks.map((row) => row.taskKey);
     expect(taskKeys).toContain(ids.englishTask);
     expect(taskKeys).toContain(ids.mathsTask);
-    expect(loaded.facts.tasks.find((row) => row.taskKey === ids.englishTask)?.settledGrade).toBe(true);
-    const packed = JSON.stringify(loaded.facts);
+    expect(reloaded.facts.tasks.find((row) => row.taskKey === ids.englishTask)?.settledGrade).toBe(true);
+    const packed = JSON.stringify(reloaded.facts);
     expect(packed).not.toContain("Course Less Learner");
     expect(packed).not.toContain("private family note");
   });
@@ -497,16 +517,11 @@ describe("course-less learner groups stay visible", () => {
     });
     expect(saved.status).toBe("saved");
     if (saved.status !== "saved") return;
-    const report = await prisma.handoffReport.findUniqueOrThrow({
-      where: { id: saved.reportId },
-      select: { courseTitleSnapshot: true, offeringId: true, sectionNameSnapshot: true },
+    expect(await prisma.handoffReport.count({ where: { offeringId: offering.id } })).toBe(0);
+    const incoming = await prisma.offeringTeacher.findFirstOrThrow({
+      where: { offeringId: offering.id, teacherId: ids.teacherTwo, endsOn: null },
     });
-    expect(report.courseTitleSnapshot).toBe("Centre English");
-    expect(report.offeringId).toBe(offering.id);
-    expect(report.sectionNameSnapshot).toBe("Single Offering Group");
-    const viewed = await readHandoffReport(director, saved.reportId, "view");
-    expect(viewed?.courseTitle).toBe("Centre English");
-    expect(viewed?.centerName).toBe("Course-less centre");
+    expect(incoming.teacherId).toBe(ids.teacherTwo);
   });
 
   it("lets an administrator read course-wide text and not a section-restricted resource", async () => {
