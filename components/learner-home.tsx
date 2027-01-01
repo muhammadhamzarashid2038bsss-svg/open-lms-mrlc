@@ -30,12 +30,12 @@ export function LearnerHome({
   attendanceCount: number;
   sections: LearnerSectionSummary[];
 }) {
-  // Same order as the learner home helper: 0 is Work to do on the page,
-  // then homework, the record, and one shared colour for every section card.
-  // This phone stays a plain white card so it does not take a pastel.
+  // Index 0 is Work to do on the student page. Homework, record, section list,
+  // and the offline card follow in the shared home tone sequence.
   const homeworkTone = homeToneAt("STUDENT", 1);
   const recordTone = homeToneAt("STUDENT", 2);
   const sectionTone = homeToneAt("STUDENT", 3);
+  const offlineTone = homeToneAt("STUDENT", 4);
   const sectionColors = toneClasses[sectionTone];
   const attendancePhrase = `${attendanceCount} attendance mark${attendanceCount === 1 ? "" : "s"}`;
   return (
@@ -63,10 +63,10 @@ export function LearnerHome({
             <p className="mt-3 text-sm leading-snug">These numbers are not a score.</p>
           </div>
         </WidgetCard>
-        <WidgetCard tone="plain" title="This phone" icon={Smartphone}>
-          Sign-in ends after 30 minutes with no use, or after 8 hours.
-          <WidgetLink tone="plain" href="#this-phone">
-            This phone
+        <WidgetCard tone={offlineTone} title="Offline and sync" icon={Smartphone}>
+          See what is saved on this device and when it will reach the server.
+          <WidgetLink tone={offlineTone} href="/device">
+            Offline and sync
           </WidgetLink>
         </WidgetCard>
       </div>

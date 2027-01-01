@@ -12,12 +12,14 @@ export function AccountList({
   blankIncomingLabel,
   fallbackText,
   emptyTeacherText,
+  teacherSwitchOffEnabled = true,
 }: {
   accounts: AccountView[];
   incomingTeachers: { id: string; name: string; centerId: string }[];
   blankIncomingLabel: string;
   fallbackText: string;
   emptyTeacherText: string;
+  teacherSwitchOffEnabled?: boolean;
 }) {
   return (
     <section className="flex flex-col gap-3">
@@ -25,17 +27,22 @@ export function AccountList({
       <p className="text-lg leading-7">
         Switching an account off keeps their records. They cannot sign in, and an open session is closed.
       </p>
-      <p className="text-lg leading-7">
-        When you switch a teacher off, choose the teacher who is taking over their classes. That person receives one
-        handoff report for each class and is added to those classes so they can open it. Their old class assignments
-        are closed and are not opened again if the account is switched back on. A teacher who was switched
-        off from a class today cannot be given that same class again until the next UTC day. {fallbackText} To give different
-        subjects to different teachers, use Manage subject assignments first.
-      </p>
+      {teacherSwitchOffEnabled ? (
+        <p className="text-lg leading-7">
+          When you switch a teacher off, choose the teacher who is taking over their classes. Their old class
+          assignments are closed and are not opened again if the account is switched back on. A teacher who was
+          switched off from a class today cannot be given that same class again until the next UTC day. {fallbackText}{" "}
+          Subject teachers are assigned from Classes.
+        </p>
+      ) : (
+        <p className="text-lg leading-7">
+          Switching a student account off keeps their records. They cannot sign in until the account is turned on again.
+        </p>
+      )}
       <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         {accounts.map((account) => {
           const takingOver =
-            account.role === "TEACHER" && account.active
+            teacherSwitchOffEnabled && account.role === "TEACHER" && account.active
               ? incomingTeachers.filter((teacher) => teacher.centerId === account.centerId && teacher.id !== account.id)
               : [];
           return (

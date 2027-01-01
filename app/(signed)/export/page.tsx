@@ -35,6 +35,7 @@ export default function ExportPage({ searchParams }: { searchParams: Promise<Exp
 async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuery> }) {
   const actor = await getActor();
   if (!actor) redirect("/");
+  if (actor.role === "CENTER_DIRECTOR") redirect(homeForRole(actor.role));
   const params = await searchParams;
   const notice = params.notice;
   const requested = params.center ?? null;
@@ -69,7 +70,7 @@ async function ExportScreen({ searchParams }: { searchParams: Promise<ExportQuer
   return (
     <Shell
       title="Grant export"
-      lede="Download an aggregate report. Learner-level reporting is a separate choice, and only when a funder requires it."
+      lede="Download an aggregate report. Student-level reporting is a separate choice, and only when a funder requires it."
       printPlain
     >
       <p className="text-lg print:hidden">

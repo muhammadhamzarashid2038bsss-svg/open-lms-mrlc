@@ -20,7 +20,7 @@ async function StaffSignInFromCookie() {
 
 function StaffSignIn({ t }: { t: Translator }) {
   return (
-    <GuestFrame title={t("auth.staffTitle")} lede={t("auth.staffLede")}>
+    <GuestFrame brand="sign-in" title={t("auth.staffTitle")} lede={t("auth.staffLede")}>
       <StaffSignInForm />
       <p className="text-lg">{t("auth.staffDemo")}</p>
       <Link className="text-lg underline" href="/sign-in/learner">

@@ -20,7 +20,7 @@ async function LearnerSignInFromCookie() {
 
 function LearnerSignIn({ t }: { t: Translator }) {
   return (
-    <GuestFrame title={t("auth.learnerTitle")} lede={t("auth.learnerLede")}>
+    <GuestFrame brand="sign-in" title={t("auth.learnerTitle")} lede={t("auth.learnerLede")}>
       <p className="text-lg leading-7">{t("auth.learnerPrivacy")}</p>
       <LearnerSignInForm />
       <p className="text-lg">{t("auth.learnerDemo")}</p>

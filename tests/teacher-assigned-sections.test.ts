@@ -14,6 +14,7 @@ function actor(role: Actor["role"], assignedSectionIds: string[] = []): Actor {
     assignedOfferingIds: [],
     enrolledSectionIds: [],
     enrolledOfferingIds: [],
+    classTeacherSectionIds: [],
   };
 }
 

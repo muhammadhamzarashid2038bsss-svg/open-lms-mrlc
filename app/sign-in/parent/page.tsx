@@ -20,7 +20,7 @@ async function ParentSignInFromCookie() {
 
 function ParentSignIn({ t }: { t: Translator }) {
   return (
-    <GuestFrame title={t("auth.parentTitle")} lede={t("auth.parentLede")}>
+    <GuestFrame brand="sign-in" title={t("auth.parentTitle")} lede={t("auth.parentLede")}>
       <ParentSignInForm />
       <Link className="text-lg underline" href="/">
         {t("auth.parentBack")}

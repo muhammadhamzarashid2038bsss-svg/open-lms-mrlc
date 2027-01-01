@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { getActor } from "@/lib/auth/actor";
-import { homeForRole } from "@/lib/auth/permissions";
+import { canOpenAccountManagement, homeForRole } from "@/lib/auth/permissions";
+import { prisma } from "@/lib/db";
+import { withdrawLearner } from "@/lib/data/learner-groups";
 import {
   addClassSubjects,
   addExistingStudent,
@@ -20,12 +22,24 @@ import {
 
 export type FormState = { error?: string; preview?: string };
 
+/** Shared enrol/withdraw helpers still say "learner"; account management labels them "student". */
+function accountManagementRosterMessage(message: string): string {
+  return message.replace(/\blearner\b/gi, (word) => (word[0] === word[0].toUpperCase() ? "Student" : "student"));
+}
+
 async function manager() {
   const actor = await getActor();
   if (!actor) redirect("/");
   if (actor.role !== "CENTER_DIRECTOR" && actor.role !== "ADMIN") {
     redirect(homeForRole(actor.role));
   }
+  return actor;
+}
+
+async function rosterActor() {
+  const actor = await getActor();
+  if (!actor) redirect("/");
+  if (!canOpenAccountManagement(actor)) redirect(homeForRole(actor.role));
   return actor;
 }
 
@@ -51,7 +65,7 @@ export async function createTeacherAccountAction(_prev: FormState, formData: For
     password: String(formData.get("password") ?? ""),
   });
   if (!result.ok) return { error: result.message };
-  redirect("/classes");
+  redirect("/account-management");
 }
 
 export async function renameClassAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -107,7 +121,7 @@ export async function reassignSubjectTeacherAction(_prev: FormState, formData: F
 }
 
 export async function createStudentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await manager();
+  const actor = await rosterActor();
   const sectionId = String(formData.get("sectionId") ?? "");
   const result = await createStudentAccount(actor, {
     sectionId,
@@ -116,8 +130,27 @@ export async function createStudentAction(_prev: FormState, formData: FormData):
     ageBand: String(formData.get("ageBand") ?? ""),
     pin: String(formData.get("pin") ?? ""),
   });
-  if (!result.ok) return { error: result.message };
+  if (!result.ok) {
+    const error =
+      actor.role === "TEACHER" ? accountManagementRosterMessage(result.message) : result.message;
+    return { error };
+  }
+  if (actor.role === "TEACHER") redirect("/account-management");
   redirect(classPath(sectionId));
+}
+
+export async function withdrawClassStudentAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await rosterActor();
+  const sectionId = String(formData.get("sectionId") ?? "");
+  const learnerUserId = String(formData.get("learnerUserId") ?? "");
+  const profile = await prisma.learnerProfile.findFirst({
+    where: { userId: learnerUserId },
+    select: { id: true },
+  });
+  if (!profile) return { error: "That student was not found." };
+  const result = await withdrawLearner(actor, sectionId, profile.id);
+  if (!result.ok) return { error: accountManagementRosterMessage(result.message) };
+  redirect("/account-management");
 }
 
 export async function addExistingStudentAction(_prev: FormState, formData: FormData): Promise<FormState> {

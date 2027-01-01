@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
 import { EmptyState } from "@/src/components/ui/empty-state";
+import { getTranslator } from "@/lib/i18n/server";
 import { getActor } from "@/lib/auth/actor";
 import { homeForRole } from "@/lib/auth/permissions";
 import { listOfferings, offeringStatusLabel } from "@/lib/data/offerings";
@@ -15,7 +17,7 @@ export default function OfferingsPage({
   searchParams: Promise<{ courseId?: string; sectionId?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="p-4 text-lg">Loading offerings…</p>}>
+    <Suspense fallback={<LoadingLine label="page.offerings.loading" />}>
       <OfferingsHome searchParams={searchParams} />
     </Suspense>
   );
@@ -29,19 +31,25 @@ async function OfferingsHome({
   const actor = await getActor();
   if (!actor) redirect("/");
   if (actor.role !== "CENTER_DIRECTOR" && actor.role !== "ADMIN") redirect(homeForRole(actor.role));
+  const { t } = await getTranslator();
   const query = await searchParams;
   const offerings = (await listOfferings(actor, query)) ?? [];
   return (
-    <Shell title="Offerings" lede="An offering is one subject taught to one learner group. Teachers are assigned here, not to the whole group.">
+    <Shell title={t("page.offerings.title")} lede={t("page.offerings.lede")}>
+      <p className="text-lg">
+        <Link className="font-medium underline" href="/classes">
+          Classes
+        </Link>
+        {" — "}
+        {t("page.offerings.classesLinkHint")}
+      </p>
       <p className="text-lg">
         <Link className="underline" href="/offerings/new">
-          Link a subject to a group
+          {t("page.offerings.link")}
         </Link>
       </p>
       {offerings.length === 0 ? (
-        <EmptyState title="No offerings">
-          Link an existing course to an existing learner group. This does not create a course or a group.
-        </EmptyState>
+        <EmptyState title={t("page.offerings.emptyTitle")}>{t("page.offerings.emptyBody")}</EmptyState>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {offerings.map((offering) => (
@@ -53,7 +61,7 @@ async function OfferingsHome({
                 {offeringStatusLabel(offering.active)} · {offering.centreName}
               </span>
               <span className="break-words">
-                {offering.teacherNames.length > 0 ? offering.teacherNames.join(", ") : "No teacher assigned"}
+                {offering.teacherNames.length > 0 ? offering.teacherNames.join(", ") : t("page.offerings.noTeacher")}
               </span>
             </li>
           ))}

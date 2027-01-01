@@ -30,6 +30,7 @@ export const ROLE_TONE: Record<RoleName, Tone> = {
 
 export type ToneFamily = "red" | "orange" | "green" | "blue" | "violet" | "pink" | "stone" | "amber";
 
+// Mint solids follow the book green used on the MRLC logo plate in print.
 // Mint and teal are one green family. Blush is red. Rose stays an error
 // status in that same red family, so a home widget does not use it.
 export const TONE_FAMILY: Record<Tone, ToneFamily> = {
@@ -45,28 +46,30 @@ export const TONE_FAMILY: Record<Tone, ToneFamily> = {
   stone: "stone",
 };
 
-// Families a home widget may use, in an order where blush never sits next
-// to peach. Green is absent: the sync strip owns it on every home.
-const HOME_TONE_ORDER = ["sky", "lavender", "blush", "stone", "peach", "pink"] as const satisfies readonly Tone[];
+// Widget colours in display order. Mint is reserved for the sync strip only;
+// teal is allowed on cards and is kept away from mint in the order.
+// MRLC home cards stay in pastel rainbow colours; stone/neutral is not used on widgets.
+const HOME_TONE_ORDER = ["sky", "lavender", "teal", "blush", "butter", "peach", "pink", "rose"] as const satisfies readonly Tone[];
 
-const TOO_CLOSE = new Set(["blush|peach", "peach|blush"]);
+const TOO_CLOSE = new Set(["blush|peach", "peach|blush", "mint|teal", "teal|mint"]);
 
-// The full list for one role, after the banner colour and the green family
-// are removed. This does not wrap. If a home needs more widgets than this
-// list, the extra ones are simply missing and must be reported.
-//
-// Counts that fit today:
-// Learner: work, homework, record, then the shared "Your sections" colour. Phone is plain.
-// Teacher: attendance, gradebook, records, conflicts, handoff. Phone is plain.
-// Director: learners, performance, check-ins, notes, handoff.
-// Admin: accounts, courses, audit, export.
+/** Highest home widget index each role may request (inclusive). Index 0 is daily attendance on staff homes. */
+export const HOME_TONE_MAX_INDEX: Partial<Record<RoleName, number>> = {
+  STUDENT: 4,
+  TEACHER: 6,
+  CENTER_DIRECTOR: 4,
+  ADMIN: 4,
+};
+
+// Staff home pages reserve index 0 for the attendance card when it is shown.
 export function homeWidgetTones(role: RoleName): Tone[] {
   const bannerFamily = TONE_FAMILY[ROLE_TONE[role]];
   const chosen: Tone[] = [];
   for (const tone of HOME_TONE_ORDER) {
-    if (TONE_FAMILY[tone] === bannerFamily || TONE_FAMILY[tone] === "green") continue;
+    if (TONE_FAMILY[tone] === bannerFamily) continue;
     const previous = chosen[chosen.length - 1];
     if (previous && TOO_CLOSE.has(`${previous}|${tone}`)) continue;
+    if (previous && TONE_FAMILY[previous] === TONE_FAMILY[tone]) continue;
     chosen.push(tone);
   }
   return chosen;

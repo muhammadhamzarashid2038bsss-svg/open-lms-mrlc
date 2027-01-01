@@ -21,7 +21,12 @@ async function HomeFromCookie() {
 
 function HomeContent({ t }: { t: Translator }) {
   return (
-    <GuestFrame title={productName} lede={t("home.gateLede")}>
+    <GuestFrame
+      brand="home"
+      title={productName}
+      schoolName={t("home.gateSchoolName")}
+      lede={t("home.gateLede")}
+    >
       <div className="flex flex-col gap-4">
         <Link
           className="inline-flex min-h-12 items-center justify-center rounded-lg border-2 border-ink bg-ink px-4 text-center text-lg font-medium text-balance text-page"

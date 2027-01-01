@@ -53,11 +53,11 @@ export function ExportReportChoice({
               checked={mode === "pseudonymized"}
               onChange={() => setMode("pseudonymized")}
             />
-            Learner-level report
+            Student-level report
           </label>
         ) : (
           <p className="text-lg leading-7">
-            Learner-level reporting is unavailable unless a funder explicitly requires it.
+            Student-level reporting is unavailable unless a funder explicitly requires it.
           </p>
         )}
       </fieldset>

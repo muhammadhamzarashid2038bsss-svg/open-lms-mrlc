@@ -855,7 +855,7 @@ describe("learner work follows the enrolled subject", () => {
 
   it("keeps learner navigation and pages free of a second schedule and of staff controls", () => {
     const labels = navigationFor("STUDENT").items.map((item) => item.label);
-    expect(labels).toEqual(["Home", "My sections", "Homework", "This phone"]);
+    expect(labels).toEqual(["Home", "My classes", "Homework", "Device & offline"]);
     expect(labels).not.toContain("Today's classes");
     const home = readFileSync("components/learner-home.tsx", "utf8");
     const student = readFileSync("app/(signed)/student/page.tsx", "utf8");
@@ -869,7 +869,7 @@ describe("learner work follows the enrolled subject", () => {
     expect(offering).not.toContain("Gradebook");
     expect(offering).not.toContain("createCourse");
     expect(navigationFor("CENTER_DIRECTOR").items.map((item) => item.href)).toContain("/offerings");
-    expect(navigationFor("TEACHER").items.map((item) => item.label)).toContain("Gradebook");
+    expect(navigationFor("TEACHER").items.map((item) => item.label)).not.toContain("Gradebook");
   });
 });
 

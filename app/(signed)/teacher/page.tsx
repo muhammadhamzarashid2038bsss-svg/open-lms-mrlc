@@ -1,18 +1,16 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { PhoneTools } from "@/components/phone-tools";
-import { PinResetForm } from "@/components/pin-reset-form";
 import { TeacherHome } from "@/components/teacher-home";
+import { DailyAttendanceHomeCard } from "@/components/daily-attendance-home-card";
 import { LoadingLine } from "@/components/i18n/loading-line";
 import { Shell } from "@/components/ui";
 import { getTranslator } from "@/lib/i18n/server";
-import { PenLine, Scale, Smartphone } from "lucide-react";
+import { BookOpen, ClipboardCheck, FileText, Library, PenLine, Scale } from "lucide-react";
 import { WelcomeBanner } from "@/src/components/ui/welcome-banner";
 import { homeToneAt } from "@/src/components/ui/tones";
 import { WidgetCard, WidgetLink } from "@/src/components/ui/widget-card";
 import { getActor } from "@/lib/auth/actor";
-import { pageGuard } from "@/lib/auth/permissions";
-import { DailyAttendanceHomeButton } from "@/components/daily-attendance-home";
+import { canOpenAccountManagement, pageGuard } from "@/lib/auth/permissions";
 
 export const instant = false;
 
@@ -29,8 +27,13 @@ async function TeacherPageContent() {
   const guard = pageGuard(actor, "TEACHER");
   if (!guard.ok) redirect(guard.redirectTo);
   const { t } = await getTranslator();
-  const recordsTone = homeToneAt("TEACHER", 2);
-  const conflictsTone = homeToneAt("TEACHER", 3);
+  const classTeacherHome = Boolean(actor && canOpenAccountManagement(actor));
+  const sectionsTone = homeToneAt("TEACHER", 1);
+  const homeworkTone = homeToneAt("TEACHER", 2);
+  const materialsTone = homeToneAt("TEACHER", 3);
+  const myStudentsTone = classTeacherHome ? homeToneAt("TEACHER", 4) : null;
+  const recordsTone = homeToneAt("TEACHER", classTeacherHome ? 5 : 4);
+  const conflictsTone = homeToneAt("TEACHER", classTeacherHome ? 6 : 5);
   return (
     <Shell title={t("nav.teacher.home")} srOnlyTitle>
       <WelcomeBanner
@@ -38,8 +41,34 @@ async function TeacherPageContent() {
         name={actor?.displayName ?? t("home.teacher.fallbackName")}
         lede={t("home.teacher.lede")}
       />
-      {actor ? <DailyAttendanceHomeButton actor={actor} /> : null}
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {actor ? <DailyAttendanceHomeCard actor={actor} role="TEACHER" /> : null}
+        <WidgetCard tone={sectionsTone} title={t("nav.teacher.sections")} icon={BookOpen}>
+          Open your classes and the subjects you teach.
+          <WidgetLink tone={sectionsTone} href="/teacher/sections">
+            {t("nav.teacher.sections")}
+          </WidgetLink>
+        </WidgetCard>
+        <WidgetCard tone={homeworkTone} title="Homework" icon={FileText}>
+          Review homework through your classes.
+          <WidgetLink tone={homeworkTone} href="/teacher/sections">
+            My classes
+          </WidgetLink>
+        </WidgetCard>
+        <WidgetCard tone={materialsTone} title={t("nav.teacher.materials")} icon={Library}>
+          Course files and learning resources.
+          <WidgetLink tone={materialsTone} href="/courses">
+            {t("nav.teacher.materials")}
+          </WidgetLink>
+        </WidgetCard>
+        {myStudentsTone ? (
+          <WidgetCard tone={myStudentsTone} title="My students" icon={ClipboardCheck}>
+            Register and manage students in your class.
+            <WidgetLink tone={myStudentsTone} href="/account-management">
+              Account management
+            </WidgetLink>
+          </WidgetCard>
+        ) : null}
         <WidgetCard tone={recordsTone} title={t("nav.teacher.records")} icon={PenLine}>
           {t("home.teacher.recordsBody")}
           <WidgetLink tone={recordsTone} href="/teacher/records">
@@ -52,17 +81,8 @@ async function TeacherPageContent() {
             {t("nav.teacher.conflicts")}
           </WidgetLink>
         </WidgetCard>
-        <WidgetCard tone="plain" title={t("nav.teacher.phone")} icon={Smartphone}>
-          {t("home.teacher.phoneBody")}
-          <WidgetLink tone="plain" href="#this-phone">
-            {t("nav.teacher.phone")}
-          </WidgetLink>
-        </WidgetCard>
       </div>
-      <TeacherHome
-        pin={<PinResetForm showCenterCode={false} />}
-        phone={actor ? <PhoneTools userId={actor.id} centerId={actor.centerId} /> : null}
-      />
+      <TeacherHome pin={null} phone={null} />
     </Shell>
   );
 }

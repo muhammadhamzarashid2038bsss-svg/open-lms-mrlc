@@ -48,9 +48,9 @@ describe("teacher subject destinations", () => {
     expect(container.textContent).toContain("Demo English and Number Sense — Morning Group");
     expect(container.textContent).toContain("Morning Group");
     expect(container.querySelector("a[href='/teacher/offerings/offering-english']")?.textContent).toBe("Open subject");
-    expect(container.querySelector("a[href='/sections/section-morning/timetable?offeringId=offering-english']")?.textContent).toBe(
-      "Timetable",
-    );
+    expect(
+      container.querySelector("a[href='/sections/section-morning/timetable?offeringId=offering-english']"),
+    ).toBeNull();
     expect(container.querySelector("a[href='/teacher/offerings/offering-english/gradebook']")).toBeNull();
     expect(container.querySelector("a[href='/teacher/offerings/offering-english/performance']")?.textContent).toBe(
       "Performance",

@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import type { RoleName } from "@/lib/auth/permissions";
-import { hrefPath, navigationFor, type NavDestination } from "@/lib/navigation";
+import { hrefPath, navigationItemsFor, type NavDestination, type NavigationVisibility } from "@/lib/navigation";
 
 const ICONS: Record<string, LucideIcon> = {
   children: Users,
@@ -41,6 +41,7 @@ const ICONS: Record<string, LucideIcon> = {
   handoff: ArrowLeftRight,
   people: Users,
   accounts: Users,
+  device: Smartphone,
   "check-ins": HeartHandshake,
   performance: TrendingUp,
   notes: NotebookPen,
@@ -59,8 +60,8 @@ const ICONS: Record<string, LucideIcon> = {
 
 export type ShellNavItem = NavDestination & { icon: LucideIcon };
 
-export function shellNavigation(role: RoleName): ShellNavItem[] {
-  return navigationFor(role).items.map((item) => {
+export function shellNavigation(role: RoleName, visibility: NavigationVisibility): ShellNavItem[] {
+  return navigationItemsFor(role, visibility).map((item) => {
     const icon = ICONS[item.id] ?? House;
     return { ...item, icon };
   });

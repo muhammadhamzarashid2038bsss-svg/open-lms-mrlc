@@ -55,7 +55,7 @@ describe("language selector", () => {
   it("shows English and Myanmar on the staff sign-in card", () => {
     render(
       <LocaleProvider locale="en">
-        <GuestFrame title="Staff sign-in">
+        <GuestFrame brand="sign-in" title="Staff sign-in">
           <StaffSignInForm />
         </GuestFrame>
       </LocaleProvider>,
@@ -69,7 +69,7 @@ describe("language selector", () => {
   it("shows the selector on the learner sign-in card", () => {
     render(
       <LocaleProvider locale="en">
-        <GuestFrame title="Learner sign-in">
+        <GuestFrame brand="sign-in" title="Learner sign-in">
           <LearnerSignInForm />
         </GuestFrame>
       </LocaleProvider>,

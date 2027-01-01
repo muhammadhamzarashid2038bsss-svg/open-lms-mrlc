@@ -144,9 +144,19 @@ export async function setAccountActive(
 ): Promise<Result> {
   const target = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, centerId: true, active: true },
+    select: {
+      id: true,
+      role: true,
+      centerId: true,
+      active: true,
+      learnerProfile: {
+        select: { enrollments: { where: { status: "ACTIVE" }, select: { sectionId: true } } },
+      },
+    },
   });
-  if (!target || !canSetActive(actor, target)) return { status: "hidden" };
+  const learnerSections =
+    target?.learnerProfile?.enrollments.map((enrollment) => enrollment.sectionId) ?? [];
+  if (!target || !canSetActive(actor, target, learnerSections)) return { status: "hidden" };
   // A name is only used when a teacher is switched off. Switching an account
   // on, or switching off a learner, ignores it. A blank choice is not a guess.
   const named = !active && target.role === "TEACHER" ? namedTeacher(incomingTeacherId) : null;

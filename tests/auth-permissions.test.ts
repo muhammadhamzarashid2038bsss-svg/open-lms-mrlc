@@ -45,6 +45,7 @@ function actor(overrides: Partial<Actor> & Pick<Actor, "role">): Actor {
     assignedOfferingIds: overrides.assignedOfferingIds ?? [],
     enrolledSectionIds: overrides.enrolledSectionIds ?? [],
     enrolledOfferingIds: overrides.enrolledOfferingIds ?? [],
+    classTeacherSectionIds: overrides.classTeacherSectionIds ?? [],
   };
 }
 
@@ -75,7 +76,12 @@ const morningFile: ResourceScope = {
 describe("role permission matrix", () => {
   const student = actor({ role: "STUDENT", id: "user-learner-1", learnerId: "learner-1", enrolledSectionIds: ["morning"] });
   const otherStudent = actor({ role: "STUDENT", id: "user-learner-2", learnerId: "learner-2", enrolledSectionIds: ["morning"] });
-  const morningTeacher = actor({ role: "TEACHER", id: "teacher-morning", assignedSectionIds: ["morning"] });
+  const morningTeacher = actor({
+    role: "TEACHER",
+    id: "teacher-morning",
+    assignedSectionIds: ["morning"],
+    classTeacherSectionIds: ["morning"],
+  });
   const afternoonTeacher = actor({ role: "TEACHER", id: "teacher-afternoon", assignedSectionIds: ["afternoon"] });
   const director = actor({ role: "CENTER_DIRECTOR" });
   const otherDirector = actor({ role: "CENTER_DIRECTOR", centerId: centerB });

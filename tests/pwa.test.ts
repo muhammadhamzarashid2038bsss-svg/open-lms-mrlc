@@ -61,7 +61,7 @@ describe("installable shell", () => {
     expect(web.scope).toBe("/");
     expect(web.display).toBe("standalone");
     expect(web.background_color).toBe("#ffffff");
-    expect(web.theme_color).toBe("#09090b");
+    expect(web.theme_color).toBe("#fafcfa");
     const icons = web.icons ?? [];
     expect(icons).toEqual(
       expect.arrayContaining([

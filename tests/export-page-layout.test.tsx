@@ -80,7 +80,7 @@ describe("export page layout", () => {
     expect(container.querySelector("textarea[name='learnerLevelReason']")).toBeNull();
     expect(container.querySelector("input[name='requirementReference']")).toBeNull();
     expect(container.querySelector("input[name='crossReportLinkage']")).toBeNull();
-    expect(container.textContent).toContain("Learner-level reporting is unavailable unless a funder explicitly requires it.");
+    expect(container.textContent).toContain("Student-level reporting is unavailable unless a funder explicitly requires it.");
     expect(container.querySelector("button")?.textContent).toBe("Generate report");
   });
 

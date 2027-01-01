@@ -85,6 +85,7 @@ function actor(id: string, role: RoleName, centerId: string, active = true): Act
     assignedOfferingIds: [],
     enrolledSectionIds: [],
     enrolledOfferingIds: [],
+    classTeacherSectionIds: [],
   };
 }
 

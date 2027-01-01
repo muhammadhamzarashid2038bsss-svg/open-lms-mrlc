@@ -24,6 +24,9 @@ export type Actor = {
   enrolledSectionIds: string[];
   /// Active offerings of the sections this learner attends.
   enrolledOfferingIds: string[];
+  /// Sections this teacher is the class teacher of now. Subject assignments alone
+  /// do not appear here.
+  classTeacherSectionIds: string[];
 };
 
 export type LearnerScope = {
@@ -425,10 +428,36 @@ export function canReadContact(actor: Actor, learner: LearnerScope): boolean {
   return activeActor(actor) && actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, learner.centerId);
 }
 
+export function canOpenAccountManagement(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  if (actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR") return true;
+  return actor.role === "TEACHER" && actor.classTeacherSectionIds.length > 0;
+}
+
+/// Shell menu only. Does not change who may open /report-cards on the server.
+export function canShowReportCardsNavigation(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  if (actor.role === "ADMIN" || actor.role === "CENTER_DIRECTOR") return true;
+  return actor.role === "TEACHER" && actor.classTeacherSectionIds.length > 0;
+}
+
 export function canListAccounts(actor: Actor, centerId: string): boolean {
   if (!activeActor(actor)) return false;
   if (actor.role === "ADMIN") return true;
-  return actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId);
+  if (actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId)) return true;
+  return (
+    actor.role === "TEACHER" &&
+    sharesCenter(actor, centerId) &&
+    actor.classTeacherSectionIds.length > 0
+  );
+}
+
+export function isClassTeacherOf(actor: Actor, sectionId: string): boolean {
+  return (
+    activeActor(actor) &&
+    actor.role === "TEACHER" &&
+    actor.classTeacherSectionIds.includes(sectionId)
+  );
 }
 
 export function canResetPin(actor: Actor, learner: LearnerScope): boolean {
@@ -437,7 +466,7 @@ export function canResetPin(actor: Actor, learner: LearnerScope): boolean {
   if (!sharesCenter(actor, learner.centerId)) return false;
   if (actor.role === "CENTER_DIRECTOR") return true;
   if (actor.role === "TEACHER") {
-    return learner.sectionIds.some((sectionId) => teacherHasSection(actor, sectionId));
+    return learner.sectionIds.some((sectionId) => isClassTeacherOf(actor, sectionId));
   }
   return false;
 }
@@ -453,14 +482,24 @@ export function canResetPassword(actor: Actor, target: AccountScope): boolean {
   );
 }
 
-export function canSetActive(actor: Actor, target: AccountScope): boolean {
+export function canSetActive(
+  actor: Actor,
+  target: AccountScope,
+  learnerActiveSectionIds: string[] = [],
+): boolean {
   if (!activeActor(actor) || actor.id === target.id) return false;
   if (actor.role === "ADMIN") return true;
-  return (
+  if (
     actor.role === "CENTER_DIRECTOR" &&
     sharesCenter(actor, target.centerId) &&
     target.role !== "ADMIN"
-  );
+  ) {
+    return true;
+  }
+  if (actor.role === "TEACHER" && target.role === "STUDENT" && sharesCenter(actor, target.centerId)) {
+    return learnerActiveSectionIds.some((sectionId) => isClassTeacherOf(actor, sectionId));
+  }
+  return false;
 }
 
 export function canReleaseDevice(actor: Actor, locked: AccountScope, learnerSections: string[]): boolean {

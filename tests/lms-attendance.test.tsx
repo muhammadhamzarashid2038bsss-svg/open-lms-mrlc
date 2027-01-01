@@ -143,7 +143,7 @@ describe("attendance choices", () => {
     const counts = sheetCounts([chosen, unmarked]);
     expect(counts).toMatchObject({ marked: 1, unmarked: 1, pending: 1, unmarkedNames: ["Demo Learner 02"] });
     expect(pendingMarks([unmarked])).toEqual([]);
-    expect(attendanceSummary([chosen, unmarked])).toBe("2 learners · 1 present · 0 absent · 1 not marked");
+    expect(attendanceSummary([chosen, unmarked])).toBe("2 students · 1 present · 0 absent · 1 not marked");
   });
 
   it("offers a reason only for absent or excused, and a second tap clears it", () => {
@@ -195,7 +195,7 @@ describe("attendance choices", () => {
     ).toMatchObject({ ok: false });
     expect(normalizeAttendanceBatch([])).toMatchObject({
       ok: false,
-      message: "Choose a status for at least one learner. Learners left unmarked are not saved.",
+      message: "Choose a status for at least one student. Students left unmarked are not saved.",
     });
   });
 
@@ -470,7 +470,7 @@ describe("attendance kiosk screen", () => {
     expect(html).toContain("Demo Learner 01");
     expect(html).toContain("LNR-0001");
     expect(html).toContain("Mark everyone present");
-    expect(html).toContain("2 learners");
+    expect(html).toContain("2 students");
     expect(html).toContain("1 present");
     expect(html).toContain("0 absent");
     expect(html).toContain("1 not marked");
@@ -486,7 +486,7 @@ describe("attendance kiosk screen", () => {
     expect(html).toContain("tabular-nums");
     expect(html).toContain("border-l-[3px]");
     expect(html).toContain("max-w-[760px]");
-    expect(html).toContain('aria-label="Learner attendance list"');
+    expect(html).toContain('aria-label="Student attendance list"');
     expect(html).toContain('tabindex="0"');
     expect(html).not.toContain("on the server");
     expect(html).not.toContain("Still unmarked");
@@ -1499,7 +1499,7 @@ describe("attendance saves", () => {
         recordedAt: "2026-11-07T01:00:00.000Z",
       },
     ]);
-    expect(saved).toEqual({ ok: false, code: "invalid", message: "That learner is not in this class." });
+    expect(saved).toEqual({ ok: false, code: "invalid", message: "That student is not in this class." });
     expect(await rowsFor("kiosk-test-not-enrolled")).toHaveLength(0);
     expect(await prisma.attendanceRecord.count({ where: { sessionId, learnerId: outsider.id } })).toBe(0);
     expect(await prisma.attendanceRecord.count({ where: { sessionId } })).toBe(before);
@@ -1537,7 +1537,7 @@ describe("attendance saves", () => {
           recordedAt: "2026-11-07T01:00:00.000Z",
         },
       ]);
-      expect(saved).toEqual({ ok: false, code: "invalid", message: "That learner is not in this class." });
+      expect(saved).toEqual({ ok: false, code: "invalid", message: "That student is not in this class." });
       expect(await rowsFor("kiosk-test-withdrawn")).toHaveLength(0);
       expect(await prisma.attendanceRecord.count({ where: { sessionId, learnerId: withdrawnLearner.id } })).toBe(0);
       expect(await prisma.attendanceRecord.count({ where: { sessionId } })).toBe(before);

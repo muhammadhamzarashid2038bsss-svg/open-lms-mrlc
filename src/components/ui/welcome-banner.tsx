@@ -12,6 +12,7 @@ export function WelcomeBanner({
   lede,
   chip,
   chipLabel,
+  showName = true,
 }: {
   role: RoleName;
   name: string;
@@ -20,6 +21,8 @@ export function WelcomeBanner({
   /// real jobs down a shared phone, so the code sits on the greeting instead.
   chip?: string;
   chipLabel?: string;
+  /// When false, the greeting line is omitted so a shell header does not repeat the same name.
+  showName?: boolean;
 }) {
   const t = useT();
   const tone = toneClasses[ROLE_TONE[role]];
@@ -36,7 +39,11 @@ export function WelcomeBanner({
     >
       <div className="min-w-0 flex-1">
         <p className={cx("text-xs font-semibold lg:text-base", tone.ink)}>{t(roleMessageKey(role))}</p>
-        <p className={cx("break-words text-xl font-semibold leading-tight lg:text-2xl", tone.ink)}>{t("common.hello", { name })}</p>
+        {showName ? (
+          <p className={cx("break-words text-xl font-semibold leading-tight lg:text-2xl", tone.ink)}>
+            {t("common.hello", { name })}
+          </p>
+        ) : null}
         {lede || chip ? (
           <p className={cx("mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 lg:text-base lg:leading-6", tone.ink)}>
             {lede ? <span className="min-w-0">{lede}</span> : null}

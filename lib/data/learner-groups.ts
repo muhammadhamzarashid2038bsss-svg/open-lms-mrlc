@@ -1,5 +1,6 @@
 import { prisma } from "../db";
 import { canManageCourse, type Actor } from "../auth/permissions";
+import { sectionForStudentRoster } from "./class-roster-access";
 
 // A section is a learner group. It is not a subject. Creating one does not
 // create a course and does not create an offering. The subject link is a
@@ -200,7 +201,8 @@ export async function enrolLearner(
   learnerId: string,
   db: Db = prisma,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const section = await managedSection(actor, sectionId, db);
+  const section =
+    (await sectionForStudentRoster(actor, sectionId, db)) ?? (await managedSection(actor, sectionId, db));
   if (!section) return { ok: false, message: NOT_FOUND };
   const learner = await db.learnerProfile.findUnique({
     where: { id: learnerId },
@@ -248,7 +250,7 @@ export async function withdrawLearner(
   learnerId: string,
   db: Db = prisma,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const section = await managedSection(actor, sectionId, db);
+  const section = await sectionForStudentRoster(actor, sectionId, db);
   if (!section) return { ok: false, message: NOT_FOUND };
   const existing = await db.enrollment.findUnique({
     where: { sectionId_learnerId: { sectionId: section.id, learnerId } },
