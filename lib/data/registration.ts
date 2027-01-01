@@ -6,12 +6,13 @@
 
 import { randomBytes, randomInt } from "node:crypto";
 import type { AgeBand, Gender } from "../../generated/prisma/client";
-import { canManageRegistration, type Actor } from "../auth/permissions";
+import { canManageRegistration, canOpenStudentRegistration, type Actor } from "../auth/permissions";
 import { hashSecret } from "../auth/password";
 import { prisma } from "../db";
 import { writeAuditEvent } from "./audit";
 import { moveStudentToClass } from "./class-setup";
 import { enrolLearner } from "./learner-groups";
+import { sectionForStudentRoster } from "./class-roster-access";
 
 type Db = typeof prisma;
 
@@ -166,8 +167,29 @@ async function managedSection(actor: Actor, sectionId: string, db: Db) {
     where: { id: sectionId },
     select: { id: true, name: true, centerId: true },
   });
-  if (!section || !canManageRegistration(actor, section.centerId)) return null;
-  return section;
+  if (!section) return null;
+  if (canManageRegistration(actor, section.centerId)) return section;
+  if (actor.role !== "TEACHER") return null;
+  return (await sectionForStudentRoster(actor, sectionId, db)) ? section : null;
+}
+
+async function teacherHasRegistrationAccess(actor: Actor, learnerId: string, db: Db): Promise<boolean> {
+  if (actor.role !== "TEACHER") return false;
+  if (actor.classTeacherSectionIds.length === 0) return false;
+  const enrollment = await db.enrollment.findFirst({
+    where: {
+      learnerId,
+      status: "ACTIVE",
+      sectionId: { in: actor.classTeacherSectionIds },
+      section: { centerId: actor.centerId },
+    },
+    select: { id: true },
+  });
+  return Boolean(enrollment);
+}
+
+function scopedRegistrationAccess(actor: Actor): boolean {
+  return canManageRegistration(actor) || canOpenStudentRegistration(actor);
 }
 
 async function activeClass(db: Db, learnerId: string) {
@@ -222,15 +244,51 @@ async function createStudentForRegistration(
 }
 
 export async function listRegistrations(actor: Actor, db: Db = prisma): Promise<RegistrationListItem[] | null> {
-  if (!canManageRegistration(actor)) return null;
+  if (!scopedRegistrationAccess(actor)) return null;
+  const where =
+    actor.role === "ADMIN"
+      ? {}
+      : actor.role === "CENTER_DIRECTOR"
+        ? { centerId: actor.centerId }
+        : {
+            centerId: actor.centerId,
+            learner: {
+              enrollments: {
+                some: {
+                  sectionId: { in: actor.classTeacherSectionIds },
+                  status: "ACTIVE" as const,
+                },
+              },
+            },
+          };
   const rows = await db.studentRegistration.findMany({
-    where: actor.role === "ADMIN" ? {} : { centerId: actor.centerId },
+    where,
     select: {
       id: true,
       learnerId: true,
       familyId: true,
       learner: { select: { displayName: true } },
-      family: { select: { students: { select: { learner: { select: { displayName: true } }, learnerId: true } } } },
+      family: {
+        select: {
+          students: {
+            ...(actor.role === "TEACHER"
+              ? {
+                  where: {
+                    learner: {
+                      enrollments: {
+                        some: {
+                          sectionId: { in: actor.classTeacherSectionIds },
+                          status: "ACTIVE" as const,
+                        },
+                      },
+                    },
+                  },
+                }
+              : {}),
+            select: { learner: { select: { displayName: true } }, learnerId: true },
+          },
+        },
+      },
     },
     orderBy: { learner: { displayName: "asc" } },
   });
@@ -243,24 +301,47 @@ export async function listRegistrations(actor: Actor, db: Db = prisma): Promise<
       displayName: row.learner.displayName,
       className: current?.section.name ?? "No class",
       familyId: row.familyId,
-      siblingNames: row.family.students.filter((child) => child.learnerId !== row.learnerId).map((child) => child.learner.displayName),
+      siblingNames: row.family.students
+        .filter((child) => child.learnerId !== row.learnerId)
+        .map((child) => child.learner.displayName),
     });
   }
   return items;
 }
 
 export async function listUnregisteredStudents(actor: Actor, db: Db = prisma): Promise<UnregisteredStudent[] | null> {
-  if (!canManageRegistration(actor)) return null;
+  if (!scopedRegistrationAccess(actor)) return null;
+  const where =
+    actor.role === "ADMIN"
+      ? {}
+      : actor.role === "CENTER_DIRECTOR"
+        ? { centerId: actor.centerId }
+        : {
+            centerId: actor.centerId,
+            enrollments: {
+              some: {
+                sectionId: { in: actor.classTeacherSectionIds },
+                status: "ACTIVE" as const,
+              },
+            },
+          };
   const rows = await db.learnerProfile.findMany({
     where: {
-      ...(actor.role === "ADMIN" ? {} : { centerId: actor.centerId }),
+      ...where,
       registration: null,
       user: { active: true, role: "STUDENT" },
     },
     select: {
       id: true,
       displayName: true,
-      enrollments: { where: { status: "ACTIVE" }, select: { sectionId: true, section: { select: { name: true } } }, take: 1 },
+      enrollments: {
+        where: {
+          status: "ACTIVE",
+          ...(actor.role === "TEACHER" ? { sectionId: { in: actor.classTeacherSectionIds } } : {}),
+        },
+        select: { sectionId: true, section: { select: { name: true } } },
+        take: 1,
+      },
     },
     orderBy: { displayName: "asc" },
   });
@@ -273,30 +354,77 @@ export async function listUnregisteredStudents(actor: Actor, db: Db = prisma): P
 }
 
 export async function registrationChoices(actor: Actor, db: Db = prisma): Promise<RegistrationChoices | null> {
-  if (!canManageRegistration(actor)) return null;
-  const centerFilter = actor.role === "ADMIN" ? {} : { centerId: actor.centerId };
+  if (!scopedRegistrationAccess(actor)) return null;
+  const sectionFilter =
+    actor.role === "ADMIN"
+      ? {}
+      : actor.role === "CENTER_DIRECTOR"
+        ? { centerId: actor.centerId }
+        : { centerId: actor.centerId, id: { in: actor.classTeacherSectionIds } };
+  const learnerFilter =
+    actor.role === "ADMIN"
+      ? {}
+      : actor.role === "CENTER_DIRECTOR"
+        ? { centerId: actor.centerId }
+        : {
+            centerId: actor.centerId,
+            enrollments: {
+              some: {
+                sectionId: { in: actor.classTeacherSectionIds },
+                status: "ACTIVE" as const,
+              },
+            },
+          };
+  const ownClassEnrollment = {
+    learner: {
+      enrollments: {
+        some: {
+          sectionId: { in: actor.classTeacherSectionIds },
+          status: "ACTIVE" as const,
+        },
+      },
+    },
+  };
   const [classes, families, students] = await Promise.all([
     db.section.findMany({
-      where: centerFilter,
+      where: sectionFilter,
       select: { id: true, name: true, center: { select: { name: true } } },
       orderBy: [{ center: { name: "asc" } }, { name: "asc" }],
     }),
     db.familyRecord.findMany({
-      where: centerFilter,
+      where:
+        actor.role === "TEACHER"
+          ? {
+              centerId: actor.centerId,
+              students: { some: ownClassEnrollment, every: ownClassEnrollment },
+            }
+          : actor.role === "ADMIN"
+            ? {}
+            : { centerId: actor.centerId },
       select: {
         id: true,
         fatherName: true,
         motherName: true,
-        students: { select: { learner: { select: { displayName: true } } } },
+        students: {
+          ...(actor.role === "TEACHER" ? { where: ownClassEnrollment } : {}),
+          select: { learner: { select: { displayName: true } } },
+        },
       },
       orderBy: { createdAt: "asc" },
     }),
     db.learnerProfile.findMany({
-      where: { ...centerFilter, user: { active: true, role: "STUDENT" } },
+      where: { ...learnerFilter, user: { active: true, role: "STUDENT" } },
       select: {
         id: true,
         displayName: true,
-        enrollments: { where: { status: "ACTIVE" }, select: { sectionId: true, section: { select: { name: true } } }, take: 1 },
+        enrollments: {
+          where: {
+            status: "ACTIVE",
+            ...(actor.role === "TEACHER" ? { sectionId: { in: actor.classTeacherSectionIds } } : {}),
+          },
+          select: { sectionId: true, section: { select: { name: true } } },
+          take: 1,
+        },
       },
       orderBy: { displayName: "asc" },
     }),
@@ -338,7 +466,11 @@ export async function readRegistration(actor: Actor, registrationId: string, db:
       family: true,
     },
   });
-  if (!row || !canManageRegistration(actor, row.centerId)) return null;
+  if (!row) return null;
+  const allowed =
+    canManageRegistration(actor, row.centerId) ||
+    (actor.centerId === row.centerId && (await teacherHasRegistrationAccess(actor, row.learnerId, db)));
+  if (!allowed) return null;
   const current = await activeClass(db, row.learnerId);
   return {
     id: row.id,
@@ -383,7 +515,7 @@ export async function saveRegistration(
   input: RegistrationInput,
   db: Db = prisma,
 ): Promise<{ ok: true; registrationId: string; learnerId: string } | { ok: false; message: string }> {
-  if (!canManageRegistration(actor)) return { ok: false, message: "You cannot open registration." };
+  if (!scopedRegistrationAccess(actor)) return { ok: false, message: "You cannot open registration." };
   const displayName = input.displayName.trim();
   if (displayName.length < 1) return { ok: false, message: "Enter the student's name." };
   const section = await managedSection(actor, input.sectionId, db);
@@ -403,6 +535,23 @@ export async function saveRegistration(
   const ageYears = dateOfBirth.value ? ageFromBirthDate(dateOfBirth.value) : null;
   const ageBand = ageBandFromYears(ageYears);
 
+  if (actor.role === "TEACHER" && input.registrationId) {
+    const existing = await db.studentRegistration.findUnique({
+      where: { id: input.registrationId },
+      select: { id: true, centerId: true, learnerId: true },
+    });
+    if (
+      !existing ||
+      existing.centerId !== actor.centerId ||
+      !(await teacherHasRegistrationAccess(actor, existing.learnerId, db))
+    ) {
+      return { ok: false, message: "That registration was not found in your class." };
+    }
+    if (input.learnerId?.trim() && input.learnerId.trim() !== existing.learnerId) {
+      return { ok: false, message: "This registration belongs to a different student." };
+    }
+  }
+
   let learnerId = input.learnerId?.trim() || "";
   if (learnerId) {
     const learner = await db.learnerProfile.findUnique({
@@ -410,6 +559,9 @@ export async function saveRegistration(
       select: { id: true, centerId: true, registration: { select: { id: true } } },
     });
     if (!learner || learner.centerId !== section.centerId) return { ok: false, message: "That student was not found." };
+    if (actor.role === "TEACHER" && !(await teacherHasRegistrationAccess(actor, learnerId, db))) {
+      return { ok: false, message: "That student is not in your class." };
+    }
     if (!input.registrationId && learner.registration) {
       return { ok: false, message: "This student already has a registration. Open that record instead." };
     }
@@ -447,6 +599,7 @@ export async function saveRegistration(
       const enrolled = await enrolLearner(actor, section.id, learnerId, db);
       if (!enrolled.ok) return enrolled;
     } else if (current.sectionId !== section.id) {
+      if (actor.role === "TEACHER") return { ok: false, message: "You can only register students in your own class." };
       const moved = await moveStudentToClass(actor, { learnerId, toSectionId: section.id }, db);
       if (!moved.ok) return moved;
     }
@@ -458,8 +611,22 @@ export async function saveRegistration(
 
   let familyId = input.familyId?.trim() || "";
   if (familyId) {
-    const family = await db.familyRecord.findUnique({ where: { id: familyId }, select: { id: true, centerId: true } });
+    const family = await db.familyRecord.findUnique({
+      where: { id: familyId },
+      select: {
+        id: true,
+        centerId: true,
+        students: { select: { learnerId: true } },
+      },
+    });
     if (!family || family.centerId !== section.centerId) return { ok: false, message: "That family record was not found." };
+    if (actor.role === "TEACHER") {
+      for (const child of family.students) {
+        if (!(await teacherHasRegistrationAccess(actor, child.learnerId, db))) {
+          return { ok: false, message: "That family record is not available for your class." };
+        }
+      }
+    }
     await db.familyRecord.update({ where: { id: familyId }, data: familyParsed.data });
   } else if (input.registrationId) {
     const existing = await db.studentRegistration.findUnique({
@@ -502,6 +669,9 @@ export async function saveRegistration(
       });
       if (!existing || existing.centerId !== section.centerId) return { ok: false, message: "That registration was not found." };
       if (existing.learnerId !== learnerId) return { ok: false, message: "This registration belongs to a different student." };
+      if (actor.role === "TEACHER" && !(await teacherHasRegistrationAccess(actor, existing.learnerId, db))) {
+        return { ok: false, message: "That registration was not found in your class." };
+      }
       await db.studentRegistration.update({ where: { id: existing.id }, data: studentData });
       return { ok: true, registrationId: existing.id, learnerId };
     }
