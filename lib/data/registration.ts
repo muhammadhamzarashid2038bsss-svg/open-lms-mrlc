@@ -535,10 +535,11 @@ export async function saveRegistration(
   const ageYears = dateOfBirth.value ? ageFromBirthDate(dateOfBirth.value) : null;
   const ageBand = ageBandFromYears(ageYears);
 
+  let existingFamilyId = "";
   if (actor.role === "TEACHER" && input.registrationId) {
     const existing = await db.studentRegistration.findUnique({
       where: { id: input.registrationId },
-      select: { id: true, centerId: true, learnerId: true },
+      select: { id: true, centerId: true, learnerId: true, familyId: true },
     });
     if (
       !existing ||
@@ -549,6 +550,23 @@ export async function saveRegistration(
     }
     if (input.learnerId?.trim() && input.learnerId.trim() !== existing.learnerId) {
       return { ok: false, message: "This registration belongs to a different student." };
+    }
+    existingFamilyId = existing.familyId;
+  }
+
+  const familyIdToCheck = input.familyId?.trim() || existingFamilyId;
+  if (actor.role === "TEACHER" && familyIdToCheck) {
+    const family = await db.familyRecord.findUnique({
+      where: { id: familyIdToCheck },
+      select: { id: true, centerId: true, students: { select: { learnerId: true } } },
+    });
+    if (!family || family.centerId !== section.centerId) {
+      return { ok: false, message: "That family record was not found in your class." };
+    }
+    for (const child of family.students) {
+      if (!(await teacherHasRegistrationAccess(actor, child.learnerId, db))) {
+        return { ok: false, message: "That family record is shared outside your class and cannot be changed here." };
+      }
     }
   }
 
