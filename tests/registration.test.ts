@@ -137,7 +137,7 @@ describe("MRLC registration details", () => {
       data: {
         centerId: center.id,
         role: "TEACHER",
-        email: "subject-registration-test@example.test",
+        email: "subject-" + suffix + "@reg.test",
         passwordHash: "registration-not-a-password",
         displayName: "Subject Teacher",
         active: true,
@@ -204,6 +204,15 @@ describe("MRLC registration details", () => {
     expect(directorRegistration.ok).toBe(true);
     if (!directorRegistration.ok) return;
     expect(await readRegistration(teacher, directorRegistration.registrationId)).toBeNull();
+    const forgedExisting = await saveRegistration(
+      teacher,
+      blankForm({
+        displayName: "Other Class Student",
+        learnerId: directorRegistration.learnerId,
+        sectionId: ids.classA,
+      }),
+    );
+    expect(forgedExisting.ok).toBe(false);
     expect((await listRegistrations(teacher))?.map((item) => item.displayName)).not.toContain("Other Class Student");
     expect((await registrationChoices(teacher))?.students.map((item) => item.displayName))
       .not.toContain("Other Class Student");
