@@ -32,8 +32,9 @@ async function TeacherPageContent() {
   const homeworkTone = homeToneAt("TEACHER", 2);
   const materialsTone = homeToneAt("TEACHER", 3);
   const myStudentsTone = classTeacherHome ? homeToneAt("TEACHER", 4) : null;
-  const recordsTone = homeToneAt("TEACHER", classTeacherHome ? 5 : 4);
-  const conflictsTone = homeToneAt("TEACHER", classTeacherHome ? 6 : 5);
+  const registrationTone = classTeacherHome ? homeToneAt("TEACHER", 5) : null;
+  const recordsTone = homeToneAt("TEACHER", classTeacherHome ? 6 : 4);
+  const conflictsTone = homeToneAt("TEACHER", classTeacherHome ? 7 : 5);
   return (
     <Shell title={t("nav.teacher.home")} srOnlyTitle>
       <WelcomeBanner
@@ -63,9 +64,17 @@ async function TeacherPageContent() {
         </WidgetCard>
         {myStudentsTone ? (
           <WidgetCard tone={myStudentsTone} title="My students" icon={ClipboardCheck}>
-            Register and manage students in your class.
+            Create student sign-in accounts and manage your class list.
             <WidgetLink tone={myStudentsTone} href="/account-management">
               Account management
+            </WidgetLink>
+          </WidgetCard>
+        ) : null}
+        {registrationTone ? (
+          <WidgetCard tone={registrationTone} title="Student registration" icon={ClipboardCheck}>
+            Complete student and family registration details for your class.
+            <WidgetLink tone={registrationTone} href="/registration">
+              Open registration
             </WidgetLink>
           </WidgetCard>
         ) : null}
