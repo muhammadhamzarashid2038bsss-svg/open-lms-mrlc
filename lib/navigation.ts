@@ -30,6 +30,7 @@ const TEACHER: NavDestination[] = [
   { id: "attendance", label: "Attendance", href: "/daily-attendance", placement: "always" },
   { id: "report-cards", label: "Report cards", href: "/report-cards", placement: "always" },
   { id: "accounts", label: "Account management", href: "/account-management", placement: "menu" },
+  { id: "registration", label: "Student registration", href: "/registration", placement: "menu" },
   { id: "spreadsheet", label: "Spreadsheet tools", href: "/spreadsheet", placement: "menu" },
   { id: "materials", label: "Materials", href: "/courses", placement: "wide" },
   { id: "records", label: "Save a grade or note", href: "/teacher/records", placement: "menu" },
@@ -88,6 +89,7 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/daily-attendance",
     "/report-cards",
     "/account-management",
+    "/registration",
     "/spreadsheet",
     "/teacher/records",
     "/teacher/conflicts",
@@ -169,7 +171,7 @@ export function navigationItemsFor(role: RoleName, visibility: NavigationVisibil
   let items = navigationFor(role).items;
   if (role !== "TEACHER") return items;
   if (!visibility.accountManagement) {
-    items = items.filter((item) => item.id !== "accounts");
+    items = items.filter((item) => item.id !== "accounts" && item.id !== "registration");
   }
   if (!visibility.reportCards) {
     items = items.filter((item) => item.id !== "report-cards");
@@ -247,6 +249,7 @@ function currentTeacher(path: string, _hash: string): string {
   if (path === "/teacher/records") return "records";
   if (path === "/teacher/conflicts" || path.startsWith("/teacher/conflicts/")) return "conflicts";
   if (path === "/account-management") return "accounts";
+  if (path === "/registration" || path.startsWith("/registration/")) return "registration";
   if (path === "/device") return "device";
   if (path === "/teacher") return "home";
   return "home";

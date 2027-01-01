@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadActor } from "../lib/auth/load-actor";
-import { canManageRegistration } from "../lib/auth/permissions";
-import { createClass, createStudentAccount } from "../lib/data/class-setup";
+import { canManageRegistration, canOpenStudentRegistration } from "../lib/auth/permissions";
+import { createClass, createStudentAccount, setClassTeacher } from "../lib/data/class-setup";
 import {
   listRegistrations,
+  listUnregisteredStudents,
   readRegistration,
+  registrationChoices,
   saveRegistration,
   type RegistrationInput,
 } from "../lib/data/registration";
@@ -53,8 +55,10 @@ describe("MRLC registration details", () => {
     director: "",
     admin: "",
     teacher: "",
+    subjectTeacher: "",
     studentUser: "",
     classA: "",
+    classB: "",
     existingLearner: "",
   };
 
@@ -129,6 +133,27 @@ describe("MRLC registration details", () => {
       select: { id: true },
     });
     ids.teacher = teacher.id;
+    const subjectTeacher = await prisma.user.create({
+      data: {
+        centerId: center.id,
+        role: "TEACHER",
+        email: "subject-" + suffix + "@reg.test",
+        passwordHash: "registration-not-a-password",
+        displayName: "Subject Teacher",
+        active: true,
+      },
+      select: { id: true },
+    });
+    ids.subjectTeacher = subjectTeacher.id;
+
+    const directorActor = await actor(ids.director);
+    const classA = await createClass(directorActor, { name: "Class Teacher Registration" });
+    const classB = await createClass(directorActor, { name: "Other Class Registration" });
+    if (!classA.ok || !classB.ok) throw new Error("registration test classes");
+    ids.classA = classA.sectionId;
+    ids.classB = classB.sectionId;
+    const assigned = await setClassTeacher(directorActor, { sectionId: ids.classA, teacherId: ids.teacher });
+    if (!assigned.ok) throw new Error("class teacher assignment");
   });
 
   afterAll(async () => {
@@ -137,19 +162,68 @@ describe("MRLC registration details", () => {
     await prisma.$disconnect();
   });
 
-  it("lets only director and admin manage registration", async () => {
+  it("keeps centre-wide registration for directors and admins while allowing the assigned class teacher", async () => {
     const director = await actor(ids.director);
     const admin = await actor(ids.admin);
     const teacher = await actor(ids.teacher);
+    const subjectTeacher = await actor(ids.subjectTeacher);
     expect(canManageRegistration(director)).toBe(true);
     expect(canManageRegistration(admin)).toBe(true);
     expect(canManageRegistration(teacher)).toBe(false);
-    expect(await listRegistrations(teacher)).toBeNull();
-    const refused = await saveRegistration(teacher, blankForm({ displayName: "Student Example", sectionId: ids.classA || "missing" }));
+    expect(canOpenStudentRegistration(teacher)).toBe(true);
+    expect(canOpenStudentRegistration(subjectTeacher)).toBe(false);
+
+    const choices = await registrationChoices(teacher);
+    expect(choices?.classes.map((item) => item.id)).toEqual([ids.classA]);
+    expect(await listRegistrations(teacher)).toEqual([]);
+    expect(await listUnregisteredStudents(teacher)).toEqual([]);
+
+    const saved = await saveRegistration(
+      teacher,
+      blankForm({ displayName: "Class Teacher Student", sectionId: ids.classA, fatherName: "Teacher Parent" }),
+    );
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    expect(await readRegistration(teacher, saved.registrationId)).toMatchObject({
+      displayName: "Class Teacher Student",
+      className: "Class Teacher Registration",
+      fatherName: "Teacher Parent",
+    });
+    expect((await listRegistrations(teacher))?.map((item) => item.displayName)).toEqual(["Class Teacher Student"]);
+
+    const refused = await saveRegistration(
+      teacher,
+      blankForm({ displayName: "Other Class Forgery", sectionId: ids.classB }),
+    );
     expect(refused.ok).toBe(false);
+
+    const directorRegistration = await saveRegistration(
+      director,
+      blankForm({ displayName: "Other Class Student", sectionId: ids.classB }),
+    );
+    expect(directorRegistration.ok).toBe(true);
+    if (!directorRegistration.ok) return;
+    expect(await readRegistration(teacher, directorRegistration.registrationId)).toBeNull();
+    const forgedExisting = await saveRegistration(
+      teacher,
+      blankForm({
+        displayName: "Other Class Student",
+        learnerId: directorRegistration.learnerId,
+        sectionId: ids.classA,
+      }),
+    );
+    expect(forgedExisting.ok).toBe(false);
+    expect((await listRegistrations(teacher))?.map((item) => item.displayName)).not.toContain("Other Class Student");
+    expect((await registrationChoices(teacher))?.students.map((item) => item.displayName))
+      .not.toContain("Other Class Student");
+    const subjectRefused = await saveRegistration(
+      subjectTeacher,
+      blankForm({ displayName: "Subject Teacher Forgery", sectionId: ids.classA }),
+    );
+    expect(subjectRefused.ok).toBe(false);
   });
 
-  it("keeps registration pages closed to teachers and students", () => {
+  it("keeps registration pages restricted to class teachers, directors and admins", () => {
     const pages = [
       "app/(signed)/registration/page.tsx",
       "app/(signed)/registration/new/page.tsx",
@@ -157,19 +231,16 @@ describe("MRLC registration details", () => {
     ];
     for (const page of pages) {
       const source = readFileSync(resolve(page), "utf8");
-      expect(source).toContain("canManageRegistration");
+      expect(source).toContain("canOpenStudentRegistration");
       expect(source).toContain("homeForRole");
     }
     const action = readFileSync(resolve("app/actions/registration.ts"), "utf8");
-    expect(action).toContain("canManageRegistration");
+    expect(action).toContain("canOpenStudentRegistration");
   });
 
   it("saves with only a name and class, and puts a new student in that class", async () => {
     const director = await actor(ids.director);
-    const created = await createClass(director, { name: "Registration Class" });
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-    ids.classA = created.sectionId;
+    const created = { ok: true as const, sectionId: ids.classA };
 
     const saved = await saveRegistration(
       director,
@@ -251,7 +322,7 @@ describe("MRLC registration details", () => {
     expect(firstDetail?.unhcrNumber).toBe("UNHCR-DEMO-111");
 
     const teacher = await actor(ids.teacher);
-    expect(await readRegistration(teacher, first.registrationId)).toBeNull();
+    expect((await readRegistration(teacher, first.registrationId))?.unhcrNumber).toBe("UNHCR-DEMO-111");
   });
 
   it("refuses a student account even if a registration id is known", async () => {

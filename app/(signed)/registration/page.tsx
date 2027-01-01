@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Shell } from "@/components/ui";
 import { EmptyState } from "@/src/components/ui/empty-state";
 import { getActor } from "@/lib/auth/actor";
-import { canManageRegistration, homeForRole } from "@/lib/auth/permissions";
+import { canOpenStudentRegistration, homeForRole } from "@/lib/auth/permissions";
 import { listRegistrations, listUnregisteredStudents } from "@/lib/data/registration";
 
 export const instant = false;
@@ -20,11 +20,11 @@ export default function RegistrationPage() {
 async function RegistrationHome() {
   const actor = await getActor();
   if (!actor) redirect("/");
-  if (!canManageRegistration(actor)) redirect(homeForRole(actor.role));
+  if (!canOpenStudentRegistration(actor)) redirect(homeForRole(actor.role));
   const rows = (await listRegistrations(actor)) ?? [];
   const waiting = (await listUnregisteredStudents(actor)) ?? [];
   return (
-    <Shell title="Registration" lede="Family and student details for director and admin. One family record can cover several children.">
+    <Shell title="Registration" lede="View and complete student registration details for the classes you manage.">
       <p>
         <Link className="underline" href="/registration/new">
           Add registration

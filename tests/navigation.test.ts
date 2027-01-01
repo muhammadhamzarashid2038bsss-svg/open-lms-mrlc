@@ -42,7 +42,6 @@ const FORBIDDEN: Record<RoleName, string[]> = {
     "/audit",
     "/export",
     "/classes",
-    "/registration",
     "/handoff",
   ],
   CENTER_DIRECTOR: [
@@ -132,9 +131,11 @@ describe("role navigation", () => {
       (item) => item.label,
     );
     expect(classTeacherMenu).toContain("Account management");
+    expect(classTeacherMenu).toContain("Student registration");
     expect(classTeacherMenu).toContain("Report cards");
     const byLabel = Object.fromEntries(navigationFor("TEACHER").items.map((item) => [item.label, item.href]));
     expect(byLabel["My classes"]).toBe("/teacher/sections");
+    expect(byLabel["Student registration"]).toBe("/registration");
     expect(byLabel.Attendance).toBe("/daily-attendance");
     expect(byLabel["Save a grade or note"]).toBe("/teacher/records");
     expect(new Set([byLabel.Home, byLabel["My classes"], byLabel.Attendance, byLabel["Report cards"]]).size).toBe(4);
@@ -216,6 +217,7 @@ describe("role navigation", () => {
     expect(currentDestinationId("PARENT", "/parent/children/link-1", "")).toBe("children");
     expect(currentDestinationId("PARENT", "/device", "")).toBe("device");
     expect(currentDestinationId("TEACHER", "/account-management", "")).toBe("accounts");
+    expect(currentDestinationId("TEACHER", "/registration/registration-1", "")).toBe("registration");
   });
 
   it("matches the hash exactly and ignores a hash on another page", () => {

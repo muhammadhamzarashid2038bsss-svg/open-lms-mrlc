@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getActor } from "@/lib/auth/actor";
-import { canManageRegistration, homeForRole } from "@/lib/auth/permissions";
+import { canOpenStudentRegistration, homeForRole } from "@/lib/auth/permissions";
 import { saveRegistration, type RegistrationInput } from "@/lib/data/registration";
 
 export type FormState = { error?: string };
@@ -10,7 +10,7 @@ export type FormState = { error?: string };
 async function manager() {
   const actor = await getActor();
   if (!actor) redirect("/");
-  if (!canManageRegistration(actor)) redirect(homeForRole(actor.role));
+  if (!canOpenStudentRegistration(actor)) redirect(homeForRole(actor.role));
   return actor;
 }
 

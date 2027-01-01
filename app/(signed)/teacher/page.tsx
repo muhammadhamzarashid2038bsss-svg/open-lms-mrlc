@@ -63,7 +63,7 @@ async function TeacherPageContent() {
         </WidgetCard>
         {myStudentsTone ? (
           <WidgetCard tone={myStudentsTone} title="My students" icon={ClipboardCheck}>
-            Register and manage students in your class.
+            Create student sign-in accounts and manage your class list.
             <WidgetLink tone={myStudentsTone} href="/account-management">
               Account management
             </WidgetLink>
