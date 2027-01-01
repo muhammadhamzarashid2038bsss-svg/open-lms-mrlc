@@ -231,13 +231,20 @@ export function canManageCourse(actor: Actor, centerId: string): boolean {
   return actor.role === "CENTER_DIRECTOR" && sharesCenter(actor, centerId);
 }
 
-/// Registration holds family addresses and identity numbers. Only a director
-/// or admin may open those screens. Teachers and students cannot.
+/// Centre-wide registration administration remains with directors and admins.
 export function canManageRegistration(actor: Actor, centerId?: string): boolean {
   if (!activeActor(actor)) return false;
   if (actor.role === "ADMIN") return centerId ? centerId.length > 0 : true;
   if (actor.role !== "CENTER_DIRECTOR") return false;
   return centerId ? sharesCenter(actor, centerId) : true;
+}
+
+/// A class teacher may open the student registration workflow for their
+/// currently assigned class. Data functions still verify each class and record.
+export function canOpenStudentRegistration(actor: Actor): boolean {
+  if (!activeActor(actor)) return false;
+  if (canManageRegistration(actor)) return true;
+  return actor.role === "TEACHER" && actor.classTeacherSectionIds.length > 0;
 }
 
 /// Report cards belong to the class teacher of that class, plus director and
