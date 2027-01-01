@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { RegistrationForm } from "@/components/registration-form";
 import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
-import { canManageRegistration, homeForRole } from "@/lib/auth/permissions";
+import { canOpenStudentRegistration, homeForRole } from "@/lib/auth/permissions";
 import { readRegistration, registrationChoices } from "@/lib/data/registration";
 
 export const instant = false;
@@ -20,7 +20,7 @@ async function RegistrationDetail({ params }: { params: Promise<{ registrationId
   const { registrationId } = await params;
   const actor = await getActor();
   if (!actor) redirect("/");
-  if (!canManageRegistration(actor)) redirect(homeForRole(actor.role));
+  if (!canOpenStudentRegistration(actor)) redirect(homeForRole(actor.role));
   const [detail, choices] = await Promise.all([readRegistration(actor, registrationId), registrationChoices(actor)]);
   if (!detail || !choices) redirect("/registration");
   return (
