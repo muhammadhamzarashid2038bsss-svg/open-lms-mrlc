@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { RegistrationForm } from "@/components/registration-form";
 import { Shell } from "@/components/ui";
 import { getActor } from "@/lib/auth/actor";
-import { canManageRegistration, homeForRole } from "@/lib/auth/permissions";
+import { canOpenStudentRegistration, homeForRole } from "@/lib/auth/permissions";
 import { registrationChoices } from "@/lib/data/registration";
 
 export const instant = false;
@@ -27,7 +27,7 @@ async function NewRegistration({
 }) {
   const actor = await getActor();
   if (!actor) redirect("/");
-  if (!canManageRegistration(actor)) redirect(homeForRole(actor.role));
+  if (!canOpenStudentRegistration(actor)) redirect(homeForRole(actor.role));
   const choices = await registrationChoices(actor);
   if (!choices) redirect(homeForRole(actor.role));
   const query = await searchParams;
