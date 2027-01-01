@@ -636,6 +636,8 @@ describe("attendance sync panel", () => {
     expect(html).toContain("Attendance refused by the server: 1");
     expect(html).toContain("not_enrolled");
     expect(html).toContain("Sync now");
+    expect(html).toContain("Offline and sync details");
+    expect(html).toContain('href="/device"');
     expect(html).toContain("type=\"button\"");
     expect(html).not.toContain("All attendance");
     const more: SyncReport = { ...report, status: "sent", waiting: 30, retrying: 0, rejected: 0, rejections: [] };

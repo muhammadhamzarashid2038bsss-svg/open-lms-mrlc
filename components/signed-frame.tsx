@@ -17,6 +17,8 @@ export function SignedFrame({
   centerId,
   learnerId,
   timeZone,
+  showAccountManagement,
+  showReportCards,
   children,
 }: {
   role: RoleName;
@@ -25,12 +27,21 @@ export function SignedFrame({
   centerId: string;
   learnerId: string | null;
   timeZone?: string | null;
+  showAccountManagement: boolean;
+  showReportCards: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname() ?? "";
   if (isPlainPrintPath(pathname)) return children;
   return (
-    <AppShell role={role} userName={userName} signOut={<SignOutButton />} timeZone={timeZone}>
+    <AppShell
+      role={role}
+      userName={userName}
+      signOut={<SignOutButton />}
+      timeZone={timeZone}
+      showAccountManagement={showAccountManagement}
+      showReportCards={showReportCards}
+    >
       <div className="mb-3 min-w-0 print:hidden">
         <RoleStatus role={role} userId={userId} centerId={centerId} learnerId={learnerId} />
       </div>

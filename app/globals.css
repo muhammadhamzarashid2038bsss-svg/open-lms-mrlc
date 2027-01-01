@@ -4,9 +4,10 @@
   color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
-  /* Soft off-white. Pure white glares on a cheap phone in the sun.
-     Cards sit one step above the page so a form is easy to find. */
-  --page: #f5f6fa;
+  /* Soft off-white for bars and controls that still use bg-page. */
+  --page: #f3f5f9;
+  /* Near-white page field with a faint clean tint (not grey). Cards stay --card. */
+  --canvas: #fafcfa;
   --card: #ffffff;
   --ink: #1e293b;
   --muted: #64748b;
@@ -30,10 +31,11 @@
   --sky-accent: #0284c7;
   --sky-ink: #0c4a6e;
   --sky-solid: #0369a1;
-  --mint-fill: #dcfce7;
-  --mint-accent: #16a34a;
+  --mint-fill: #dcfce8;
+  --mint-accent: #17803f;
   --mint-ink: #14532d;
-  --mint-solid: #15803d;
+  /* Book green from the MRLC mark and report-card print stylesheet. */
+  --mint-solid: #176536;
   --peach-fill: #ffedd5;
   --peach-accent: #ea580c;
   --peach-ink: #9a3412;
@@ -62,6 +64,10 @@
   --stone-accent: #475569;
   --stone-ink: #1e293b;
   --stone-solid: #334155;
+  --mrlc-logo-plate: #ffffff;
+  --mrlc-logo-frame: #f4bd2e;
+  /* Matches the opaque white RGB canvas in public/mrlc-logo.png (not transparent). */
+  --mrlc-nav-surface: #ffffff;
 }
 
 @theme inline {
@@ -119,6 +125,8 @@
   --color-stone-accent: var(--stone-accent);
   --color-stone-ink: var(--stone-ink);
   --color-stone-solid: var(--stone-solid);
+  --color-mrlc-nav: var(--mrlc-nav-surface);
+  --color-canvas: var(--canvas);
 }
 
 /* Dark slate, not pure black. Cards are one step lighter than the page.
@@ -149,7 +157,7 @@
   --mint-fill: #10281c;
   --mint-accent: #86efac;
   --mint-ink: #dcfce7;
-  --mint-solid: #15803d;
+  --mint-solid: #176536;
   --peach-fill: #3a2416;
   --peach-accent: #fdba74;
   --peach-ink: #ffedd5;
@@ -178,6 +186,8 @@
   --stone-accent: #cbd5e1;
   --stone-ink: #f8fafc;
   --stone-solid: #334155;
+  --mrlc-logo-plate: #fafaf9;
+  --mrlc-logo-frame: #a68b2a;
 }
 
 /* The print route sets this before paint. It wins over .dark so a handoff
@@ -288,8 +298,24 @@ html[data-theme-lock="light"] {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Myanmar", "Myanmar Text", sans-serif;
   font-size: 16px;
   line-height: 1.5;
-  background: var(--page);
+  background: var(--canvas);
   color: var(--ink);
+}
+
+/* On-screen logo only. Report cards keep .mrlc-booklet .logo in report-card-print.css. */
+.mrlc-logo-gate {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.mrlc-logo-shell {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
 }
 
 .app-foundation h1 {
@@ -400,9 +426,9 @@ html[data-theme-lock="light"] {
   }
 }
 
-/* The saved theme paints the page. System follows the phone. */
+/* The saved theme paints the canvas. System follows the phone. */
 body {
-  background: var(--page);
+  background: var(--canvas);
   color: var(--ink);
   font-family: Arial, Helvetica, "Noto Sans Myanmar", "Myanmar Text", sans-serif;
 }

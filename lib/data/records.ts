@@ -4,6 +4,7 @@ import {
   canReadContact,
   canReadLearner,
   canReadResource,
+  canListAccounts,
   canReadSection,
   legacyMatchForLearner,
   legacyMatchForTeacher,
@@ -453,7 +454,34 @@ async function loadResource(actor: Actor, resourceId: string, db: Db) {
 }
 
 export async function listAccounts(actor: Actor, db: Db = prisma): Promise<AccountView[] | null> {
-  if (!actor.active || (actor.role !== "ADMIN" && actor.role !== "CENTER_DIRECTOR")) return null;
+  if (!actor.active || !canListAccounts(actor, actor.centerId)) return null;
+  if (actor.role === "TEACHER") {
+    const sectionIds = actor.classTeacherSectionIds;
+    if (sectionIds.length === 0) return [];
+    const enrollments = await db.enrollment.findMany({
+      where: { sectionId: { in: sectionIds }, status: "ACTIVE" },
+      select: {
+        learner: {
+          select: {
+            userId: true,
+            learnerCode: true,
+            displayName: true,
+            user: { select: { id: true, role: true, email: true, active: true, centerId: true } },
+          },
+        },
+      },
+      orderBy: { learner: { displayName: "asc" } },
+    });
+    return enrollments.map((row) => ({
+      id: row.learner.user.id,
+      role: row.learner.user.role,
+      email: row.learner.user.email,
+      displayName: row.learner.displayName,
+      learnerCode: row.learner.learnerCode,
+      active: row.learner.user.active,
+      centerId: row.learner.user.centerId,
+    }));
+  }
   const rows = await db.user.findMany({
     where: actor.role === "ADMIN" ? {} : { centerId: actor.centerId },
     select: {

@@ -35,6 +35,10 @@ export async function loadActor(userId: string, now = new Date(), db: Database =
           offering: { select: { sectionId: true, active: true } },
         },
       },
+      classTeacherAssignments: {
+        where: { endsOn: null },
+        select: { sectionId: true },
+      },
     },
   });
   if (!user || !user.active) return null;
@@ -47,6 +51,8 @@ export async function loadActor(userId: string, now = new Date(), db: Database =
       : [];
   const assignedOfferingIds = currentOfferings.map((row) => row.offeringId);
   const assignedSectionIds = [...new Set(currentOfferings.map((row) => row.offering.sectionId))];
+  const classTeacherSectionIds =
+    user.role === "TEACHER" ? user.classTeacherAssignments.map((row) => row.sectionId) : [];
   const enrolledSectionIds = user.learnerProfile?.enrollments.map((row) => row.sectionId) ?? [];
   const enrolledOfferings =
     user.role === "STUDENT" && enrolledSectionIds.length > 0
@@ -67,5 +73,6 @@ export async function loadActor(userId: string, now = new Date(), db: Database =
     assignedOfferingIds,
     enrolledSectionIds,
     enrolledOfferingIds: enrolledOfferings.map((row) => row.id),
+    classTeacherSectionIds,
   };
 }

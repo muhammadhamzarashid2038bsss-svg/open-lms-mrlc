@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { LearnerHome } from "@/components/learner-home";
-import { PhoneTools } from "@/components/phone-tools";
 import { WeekBoard } from "@/components/week-board";
 import { WorkToDoCard } from "@/components/work-to-do";
 import { LoadingLine } from "@/components/i18n/loading-line";
@@ -103,9 +102,8 @@ async function StudentHome({ searchParams }: { searchParams: Promise<StudentSear
           />
         </>
       ) : (
-        <Alert variant="error" title="Not opened">Your learner record could not be opened.</Alert>
+        <Alert variant="error" title="Not opened">Your student record could not be opened.</Alert>
       )}
-      {actor ? <PhoneTools userId={actor.id} centerId={actor.centerId} /> : null}
     </Shell>
   );
 }

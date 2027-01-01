@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090b",
+  themeColor: "#fafcfa",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <script dangerouslySetInnerHTML={{ __html: localeBootScript }} />
       </head>
-      <body className="relative flex min-h-full flex-col bg-page text-ink">
+      <body className="relative flex min-h-full flex-col bg-canvas text-ink">
         <ThemeSync />
         <ServiceWorkerRegistration />
         <ReloadAfterCache />

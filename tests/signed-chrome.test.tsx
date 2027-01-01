@@ -142,11 +142,11 @@ describe("signed-in chrome", () => {
     });
     const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
     expect(buttons).not.toContain("Sign out");
-    expect(buttons).toContain("Save a practice record on this phone");
-    expect(container.textContent).toContain("On this phone: 1 items counted here.");
+    expect(buttons).not.toContain("Save a practice record on this phone");
     expect(container.textContent).toContain(
-      "This count includes practice records saved only on this phone and attendance marks waiting to send. Practice records are not sent. Grades, notes, and homework are not included.",
+      "attendance mark(s) and other local records for your account are waiting to sync on this device.",
     );
+    expect(container.textContent).toContain("It does not include homework files, grades, or progress notes.");
   });
 });
 
@@ -172,14 +172,14 @@ describe("navigation interaction", () => {
       sections?.click();
     });
     expect(window.location.hash).toBe("#sections");
-    expect(currentLabels()).toEqual(["My sections, current page"]);
+    expect(currentLabels()).toEqual(["My classes, current page"]);
   });
 
-  it("keeps attendance and the gradebook as different destinations", () => {
+  it("points the teacher bar at subjects, daily attendance, and materials", () => {
     pathname.current = "/teacher";
     renderSigned("TEACHER", null);
     const hrefs = [...container.querySelectorAll("nav a")].map((item) => item.getAttribute("href"));
-    expect(hrefs).toEqual(["/teacher", "/teacher/sections", "/teacher/attendance", "/teacher/gradebook", "/courses"]);
+    expect(hrefs).toEqual(["/teacher", "/teacher/sections", "/daily-attendance", "/report-cards", "/courses"]);
   });
 
   it("opens More in place and marks only the open page", async () => {

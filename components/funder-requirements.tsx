@@ -22,7 +22,7 @@ export function FunderRequirements({
       <h2 className="text-xl font-semibold">Manage learner-level reporting access</h2>
       <p className="text-lg leading-7">
         {active.length > 0
-          ? "Learner-level reporting is available because a funder requirement is active. Aggregate reports remain the usual download."
+          ? "Student-level reporting is available because a funder requirement is active. Aggregate reports remain the usual download."
           : "Aggregate reports do not need a funder requirement. Record one only when a funder explicitly requires learner-level reporting."}
       </p>
       {active.map((requirement) => (

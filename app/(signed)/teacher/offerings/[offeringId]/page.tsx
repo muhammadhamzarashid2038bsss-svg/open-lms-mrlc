@@ -33,14 +33,11 @@ async function TeacherOffering({ params }: { params: Promise<{ offeringId: strin
           Back to my subjects
         </Link>
       </p>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Link className={secondaryButtonClass} href={`/sections/${offering.sectionId}/timetable?offeringId=${offering.id}`}>
-          Timetable
-        </Link>
+      <p>
         <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/performance`}>
           Performance
         </Link>
-      </div>
+      </p>
       <ResourceList
         resources={offering.resources}
         downloadableCount={offering.downloadableCount}

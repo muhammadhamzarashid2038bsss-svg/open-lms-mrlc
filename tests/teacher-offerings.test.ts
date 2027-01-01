@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadActor } from "../lib/auth/load-actor";
-import { navigationFor } from "../lib/navigation";
+import { navigationFor, navigationUsesOnlyAllowedPaths } from "../lib/navigation";
 import { recordAttendance } from "../lib/data/attendance";
 import { createAssignment, loadSectionGradebook } from "../lib/data/assignments";
 import { createCourse, createResource, createSection } from "../lib/data/courses";
@@ -595,15 +596,20 @@ describe("teacher work follows the assigned subject", () => {
     const links = navigationFor("TEACHER").items.map((item) => [item.label, item.href]);
     expect(links).toEqual([
       ["Home", "/teacher"],
-      ["My sections", "/teacher/sections"],
-      ["Attendance", "/teacher/attendance"],
-      ["Gradebook", "/teacher/gradebook"],
+      ["My classes", "/teacher/sections"],
+      ["Attendance", "/daily-attendance"],
+      ["Report cards", "/report-cards"],
+      ["Account management", "/account-management"],
       ["Spreadsheet tools", "/spreadsheet"],
       ["Materials", "/courses"],
       ["Save a grade or note", "/teacher/records"],
       ["Conflicts", "/teacher/conflicts"],
-      ["Handoff reports", "/handoff"],
-      ["This phone", "/teacher#this-phone"],
     ]);
+    // Device details stay off the teacher menu. Teachers still open /device
+    // from the attendance sync banner, so the route itself must remain allowed.
+    expect(links.map(([label]) => label)).not.toContain("Device & offline");
+    expect(navigationUsesOnlyAllowedPaths("TEACHER")).toBe(true);
+    expect(readFileSync("app/(signed)/device/page.tsx", "utf8")).toContain("PhoneTools");
+    expect(readFileSync("components/attendance-sync.tsx", "utf8")).toContain('href="/device"');
   });
 });

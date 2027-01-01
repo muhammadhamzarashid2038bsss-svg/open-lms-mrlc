@@ -676,10 +676,11 @@ const shared_device_1 = require("lib/device/shared-device.ts");
 const legacy_validate_1 = require("lib/device/legacy-validate.ts");
 exports.LOCAL_DB_NAME = "olr-local";
 /// Version 2 adds grade and note stores. Version 3 adds the homework file
-/// queue. Version 4 adds the note-view receipt queue. The upgrade only creates
-/// stores that are missing. It does not delete attendance, locks, handover
-/// notes, grades, files, or the old localStorage backup.
-exports.LOCAL_DB_VERSION = 4;
+/// queue. Version 4 adds the note-view receipt queue. Version 5 adds the
+/// daily class register. The upgrade only creates stores that are missing.
+/// It does not delete attendance, locks, handover notes, grades, files, or
+/// the old localStorage backup.
+exports.LOCAL_DB_VERSION = 5;
 /// The Day 7 copy row. It stays at 1 so a phone that already verified its
 /// queue is not treated as damaged after the database version moves to 2.
 exports.LEGACY_META_SCHEMA = 1;
@@ -695,6 +696,7 @@ exports.LOCAL_STORE_NAMES = [
     "recordCounters",
     "fileQueue",
     "noteViewEvents",
+    "dailySheets",
 ];
 const LEGACY_STORES = ["meta", "deviceItems", "deviceReleases", "deviceLock"];
 /// meta holds bookkeeping. deviceItems, deviceReleases, and deviceLock are
@@ -760,6 +762,13 @@ const STORE_PLAN = [
         name: "noteViewEvents",
         options: { keyPath: "clientEventId" },
         indexes: [{ name: "byOwner", keyPath: ["centerId", "userId", "localDeviceId"] }],
+    },
+    // Daily class sheets stay out of the session attendance event store. One
+    // row is one class on one centre day. A later save replaces that row.
+    {
+        name: "dailySheets",
+        options: { keyPath: "id" },
+        indexes: [{ name: "byOwner", keyPath: ["centerId", "userId"] }],
     },
 ];
 function emptyMeta() {
@@ -2014,7 +2023,7 @@ function attendanceSummary(drafts) {
     const excused = drafts.filter((draft) => draft.status === "EXCUSED").length;
     const unmarked = drafts.filter((draft) => draft.status === null).length;
     const parts = [
-        `${total} ${total === 1 ? "learner" : "learners"}`,
+        `${total} ${total === 1 ? "student" : "students"}`,
         `${present} present`,
         `${absent} absent`,
     ];
@@ -2032,7 +2041,7 @@ function normalizeAttendanceBatch(marks) {
     if (marks.length === 0) {
         return {
             ok: false,
-            message: "Choose a status for at least one learner. Learners left unmarked are not saved.",
+            message: "Choose a status for at least one student. Students left unmarked are not saved.",
         };
     }
     if (marks.length > MAX_MARKS) {
@@ -2043,7 +2052,7 @@ function normalizeAttendanceBatch(marks) {
     const normalized = [];
     for (const mark of marks) {
         if (!mark.learnerId || seenLearners.has(mark.learnerId)) {
-            return { ok: false, message: "Each learner can have only one mark in a save." };
+            return { ok: false, message: "Each student can have only one mark in a save." };
         }
         seenLearners.add(mark.learnerId);
         const clientEventId = mark.clientEventId.trim();
@@ -2321,7 +2330,7 @@ const NO_SNAPSHOT = "Open this class while connected before saving on this phone
 exports.OUTDATED_SNAPSHOT = "Open this class again while connected before correcting attendance. The marks already on this phone were kept.";
 /// Rows written by this version. The IndexedDB database stays at version 1.
 exports.SNAPSHOT_FORMAT = 1;
-const NOT_ON_ROSTER = "That learner is not on the saved class list. The marks were not stored.";
+const NOT_ON_ROSTER = "That student is not on the saved class list. The marks were not stored.";
 const DUPLICATE = "This save id was already used for a different mark. It was not stored.";
 const BAD_LINK = "The earlier attendance record could not be linked. The mark was not stored.";
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/;
@@ -3262,7 +3271,7 @@ function explainSyncCode(code) {
         case "wrong_center":
             return "That class belongs to another center.";
         case "not_enrolled":
-            return "That learner is not enrolled in the class.";
+            return "That student is not enrolled in the class.";
         case "unknown_class":
             return "That class is not on the server.";
         case "different_mark":
@@ -4264,7 +4273,7 @@ function planKioskShell(input) {
         })),
         history: phoneLines.map((line) => ({
             clientEventId: line.clientEventId,
-            displayName: names.get(line.learnerId) ?? "Learner",
+            displayName: names.get(line.learnerId) ?? "Student",
             summary: line.reasonCode ? `${(0, attendance_1.statusLabel)(line.status)} · ${(0, attendance_1.reasonLabel)(line.reasonCode)}` : (0, attendance_1.statusLabel)(line.status),
             correction: line.correction,
             attention: line.attention,
@@ -4287,7 +4296,7 @@ function paintClass(doc, root, plan, drafts, message, saving, actions) {
     const blocks = [
         back,
         el(doc, "h1", "Attendance"),
-        el(doc, "p", "Unmarked learners stay unmarked. They are not saved as absent or present."),
+        el(doc, "p", "Unmarked students stay unmarked. They are not saved as absent or present."),
         el(doc, "p", plan.pendingCount === null ? "Waiting to send: could not be checked." : `Waiting to send: ${plan.pendingCount}`, "count"),
     ];
     if (plan.refusedCount > 0) {

@@ -1,6 +1,6 @@
-// Role navigation uses routes that already exist. A teacher's attendance and
-// gradebook open their own section lists, then the timetable or gradebook
-// that was already there. They are not anchors on the teacher home.
+// Role navigation uses routes that already exist. MRLC daily attendance lives
+// at /daily-attendance. Legacy subject attendance, gradebook, and handoff
+// screens stay in the codebase but are not linked here.
 
 import type { RoleName } from "@/lib/auth/permissions";
 
@@ -19,23 +19,21 @@ export type RoleNavigation = {
 
 const LEARNER: NavDestination[] = [
   { id: "home", label: "Home", href: "/student", placement: "always" },
-  { id: "sections", label: "My sections", href: "/student#sections", placement: "always" },
+  { id: "sections", label: "My classes", href: "/student#sections", placement: "always" },
   { id: "homework", label: "Homework", href: "/student/homework", placement: "always" },
-  { id: "phone", label: "This phone", href: "/student#this-phone", placement: "always" },
+  { id: "device", label: "Device & offline", href: "/device", placement: "menu" },
 ];
 
 const TEACHER: NavDestination[] = [
   { id: "home", label: "Home", href: "/teacher", placement: "always" },
-  { id: "sections", label: "My sections", href: "/teacher/sections", placement: "always" },
-  { id: "attendance", label: "Attendance", href: "/teacher/attendance", placement: "always" },
-  { id: "gradebook", label: "Gradebook", href: "/teacher/gradebook", placement: "always" },
+  { id: "sections", label: "My classes", href: "/teacher/sections", placement: "always" },
+  { id: "attendance", label: "Attendance", href: "/daily-attendance", placement: "always" },
   { id: "report-cards", label: "Report cards", href: "/report-cards", placement: "always" },
+  { id: "accounts", label: "Account management", href: "/account-management", placement: "menu" },
   { id: "spreadsheet", label: "Spreadsheet tools", href: "/spreadsheet", placement: "menu" },
   { id: "materials", label: "Materials", href: "/courses", placement: "wide" },
   { id: "records", label: "Save a grade or note", href: "/teacher/records", placement: "menu" },
   { id: "conflicts", label: "Conflicts", href: "/teacher/conflicts", placement: "menu" },
-  { id: "handoff", label: "Handoff reports", href: "/handoff", placement: "menu" },
-  { id: "phone", label: "This phone", href: "/teacher#this-phone", placement: "menu" },
 ];
 
 const DIRECTOR: NavDestination[] = [
@@ -43,34 +41,30 @@ const DIRECTOR: NavDestination[] = [
   { id: "classes", label: "Classes", href: "/classes", placement: "always" },
   { id: "registration", label: "Registration", href: "/registration", placement: "always" },
   { id: "report-cards", label: "Report cards", href: "/report-cards", placement: "always" },
-  { id: "sections", label: "Groups", href: "/sections", placement: "always" },
-  { id: "offerings", label: "Offerings", href: "/offerings", placement: "always" },
-  { id: "people", label: "People", href: "/director#people", placement: "always" },
+  { id: "accounts", label: "Account management", href: "/account-management", placement: "always" },
   { id: "check-ins", label: "Check-ins", href: "/director/check-ins", placement: "always" },
   { id: "performance", label: "Center performance", href: "/director/performance", placement: "menu" },
   { id: "notes", label: "Progress notes", href: "/director/notes", placement: "menu" },
-  { id: "handoff", label: "Handoff reports", href: "/handoff", placement: "menu" },
   { id: "audit", label: "Audit log", href: "/audit", placement: "menu" },
-  { id: "export", label: "Grant export", href: "/export", placement: "menu" },
   { id: "spreadsheet", label: "Spreadsheet tools", href: "/spreadsheet", placement: "menu" },
   { id: "skill-tags", label: "Skill tags", href: "/director/skill-tags", placement: "menu" },
-  { id: "courses", label: "Courses", href: "/courses", placement: "menu" },
-  { id: "timetable", label: "Timetable", href: "/manage/timetable", placement: "menu" },
+  { id: "sections", label: "Student groups", href: "/sections", placement: "menu" },
+  { id: "offerings", label: "Subject assignments", href: "/offerings", placement: "menu" },
+  { id: "courses", label: "Subjects", href: "/courses", placement: "menu" },
 ];
 
 const ADMIN: NavDestination[] = [
   { id: "home", label: "Home", href: "/admin", placement: "always" },
-  { id: "accounts", label: "Accounts", href: "/admin#accounts", placement: "always" },
-  { id: "sections", label: "Sections", href: "/admin#sections", placement: "always" },
+  { id: "accounts", label: "Account management", href: "/account-management", placement: "always" },
   { id: "classes", label: "Classes", href: "/classes", placement: "always" },
   { id: "registration", label: "Registration", href: "/registration", placement: "always" },
   { id: "report-cards", label: "Report cards", href: "/report-cards", placement: "always" },
-  { id: "groups", label: "Groups", href: "/sections", placement: "wide" },
-  { id: "courses", label: "Courses", href: "/courses", placement: "wide" },
-  { id: "offerings", label: "Offerings", href: "/offerings", placement: "wide" },
-  { id: "timetable", label: "Timetable", href: "/manage/timetable", placement: "menu" },
   { id: "audit", label: "Audit", href: "/audit", placement: "always" },
   { id: "export", label: "Export", href: "/export", placement: "always" },
+  { id: "groups", label: "Student groups", href: "/sections", placement: "menu" },
+  { id: "courses", label: "Subjects", href: "/courses", placement: "menu" },
+  { id: "offerings", label: "Subject assignments", href: "/offerings", placement: "menu" },
+  { id: "device", label: "Device & offline", href: "/device", placement: "menu" },
 ];
 
 // Parents do not use this sidebar. Their pages have a family header, the
@@ -86,22 +80,19 @@ const MENUS: Record<RoleName, string | null> = {
   PARENT: null,
 };
 
-// Paths the nav is allowed to name. Hash targets are the same page.
-// Shared screens (/courses, /handoff, /audit, /export, timetables) appear
-// only for roles that can already open them.
 const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
-  STUDENT: ["/student", "/student/homework"],
+  STUDENT: ["/student", "/student/homework", "/device"],
   TEACHER: [
     "/teacher",
     "/teacher/sections",
-    "/teacher/attendance",
-    "/teacher/gradebook",
+    "/daily-attendance",
     "/report-cards",
+    "/account-management",
     "/spreadsheet",
     "/teacher/records",
     "/teacher/conflicts",
     "/courses",
-    "/handoff",
+    "/device",
   ],
   CENTER_DIRECTOR: [
     "/director",
@@ -115,20 +106,31 @@ const ALLOWED_PATHS: Record<RoleName, readonly string[]> = {
     "/report-cards",
     "/sections",
     "/offerings",
-    "/manage/timetable",
-    "/handoff",
+    "/account-management",
+    "/audit",
+    "/spreadsheet",
+    "/device",
+  ],
+  ADMIN: [
+    "/admin",
     "/audit",
     "/export",
-    "/spreadsheet",
+    "/courses",
+    "/classes",
+    "/registration",
+    "/report-cards",
+    "/sections",
+    "/offerings",
+    "/account-management",
+    "/device",
   ],
-  ADMIN: ["/admin", "/audit", "/export", "/courses", "/classes", "/registration", "/report-cards", "/sections", "/offerings", "/manage/timetable"],
-  PARENT: ["/parent"],
+  PARENT: ["/parent", "/device"],
 };
 
 export function roleLabel(role: RoleName): string {
   switch (role) {
     case "STUDENT":
-      return "Learner";
+      return "Student";
     case "TEACHER":
       return "Teacher";
     case "CENTER_DIRECTOR":
@@ -139,6 +141,13 @@ export function roleLabel(role: RoleName): string {
       return "Parent";
   }
 }
+
+export type NavigationVisibility = {
+  /** When false, teachers do not see Account management in the shell menu. */
+  accountManagement: boolean;
+  /** When false, teachers do not see Report cards in the shell menu. */
+  reportCards: boolean;
+};
 
 export function navigationFor(role: RoleName): RoleNavigation {
   const items =
@@ -152,6 +161,20 @@ export function navigationFor(role: RoleName): RoleNavigation {
             ? PARENT
             : ADMIN;
   return { menuLabel: MENUS[role], items };
+}
+
+/// Applies role-specific visibility rules without changing the canonical menu list
+/// used in tests that document every route a role may open directly.
+export function navigationItemsFor(role: RoleName, visibility: NavigationVisibility): NavDestination[] {
+  let items = navigationFor(role).items;
+  if (role !== "TEACHER") return items;
+  if (!visibility.accountManagement) {
+    items = items.filter((item) => item.id !== "accounts");
+  }
+  if (!visibility.reportCards) {
+    items = items.filter((item) => item.id !== "report-cards");
+  }
+  return items;
 }
 
 export function hrefPath(href: string): string {
@@ -168,9 +191,6 @@ export function navigationUsesOnlyAllowedPaths(role: RoleName): boolean {
   return navigationHrefs(role).every((href) => allowed.has(hrefPath(href)));
 }
 
-// A same-page section is a normal hash link. A full app-router link to the
-// page you are already on does not report the hash change, so the previous
-// item stayed highlighted.
 export function visibleHref(href: string, pathname: string): string {
   const path = hrefPath(href);
   const mark = href.includes("#") ? href.slice(href.indexOf("#")) : "";
@@ -180,8 +200,6 @@ export function visibleHref(href: string, pathname: string): string {
   return href;
 }
 
-// "same" is only the page already open. A link with no hash, such as
-// /student/homework, used to match every page and the tap was cancelled.
 export function linkKind(href: string, pathname: string): "hash" | "same" | "route" {
   const path = hrefPath(href);
   const shown = visibleHref(href, pathname);
@@ -211,40 +229,34 @@ function isAttendance(path: string): boolean {
 function currentLearner(path: string, hash: string): string {
   if (path === "/student/homework") return "homework";
   if (path.startsWith("/student/offerings/")) return "sections";
-  if (path.startsWith("/student/sections/") || isTimetable(path)) return "sections";
   if (path === "/student" && hash === "#sections") return "sections";
-  if (path === "/student" && hash === "#this-phone") return "phone";
+  if (path === "/device") return "device";
   if (path === "/student") return "home";
   return "home";
 }
 
-function currentTeacher(path: string, hash: string): string {
+function currentTeacher(path: string, _hash: string): string {
   if (path === "/courses" || path.startsWith("/courses/")) return "materials";
   if (path === "/spreadsheet" || path.startsWith("/spreadsheet/")) return "spreadsheet";
-  if (path === "/teacher/attendance") return "attendance";
-  if (path === "/teacher/gradebook") return "gradebook";
+  if (path === "/daily-attendance" || path.startsWith("/daily-attendance/")) return "attendance";
   if (path === "/report-cards" || path.startsWith("/report-cards/")) return "report-cards";
   if (path === "/teacher/sections") return "sections";
-  if (/^\/teacher\/offerings\/[^/]+\/gradebook$/.test(path)) return "gradebook";
   if (path.startsWith("/teacher/offerings/")) return "sections";
-  if (/^\/teacher\/sections\/[^/]+\/gradebook$/.test(path)) return "gradebook";
   if (path.startsWith("/teacher/sections/") && path.includes("/performance")) return "sections";
-  if (isTimetable(path) || isAttendance(path)) return "attendance";
+  if (isTimetable(path) || isAttendance(path)) return "home";
   if (path === "/teacher/records") return "records";
   if (path === "/teacher/conflicts" || path.startsWith("/teacher/conflicts/")) return "conflicts";
-  if (path === "/handoff" || path.startsWith("/handoff/")) return "handoff";
-  if (path === "/teacher" && hash === "#this-phone") return "phone";
+  if (path === "/account-management") return "accounts";
+  if (path === "/device") return "device";
   if (path === "/teacher") return "home";
   return "home";
 }
 
-function currentDirector(path: string, hash: string): string {
+function currentDirector(path: string, _hash: string): string {
   if (path === "/director/check-ins") return "check-ins";
   if (path === "/director/performance" || /^\/director\/sections\/[^/]+\/performance/.test(path)) return "performance";
   if (path === "/director/notes" || path.startsWith("/director/notes/")) return "notes";
-  if (path === "/handoff" || path.startsWith("/handoff/")) return "handoff";
   if (path === "/audit") return "audit";
-  if (path === "/export") return "export";
   if (path === "/spreadsheet" || path.startsWith("/spreadsheet/")) return "spreadsheet";
   if (path === "/director/skill-tags") return "skill-tags";
   if (path === "/courses" || path.startsWith("/courses/")) return "courses";
@@ -253,10 +265,9 @@ function currentDirector(path: string, hash: string): string {
   if (path === "/report-cards" || path.startsWith("/report-cards/")) return "report-cards";
   if (path === "/sections" || path.startsWith("/sections/")) return "sections";
   if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
-  if (path === "/manage/timetable") return "timetable";
+  if (path === "/account-management") return "accounts";
+  if (path === "/device") return "device";
   if (isTimetable(path) || isAttendance(path)) return "sections";
-  if (path === "/director" && hash === "#timetables") return "sections";
-  if (path === "/director" && hash === "#people") return "people";
   if (path === "/director") return "home";
   return "home";
 }
@@ -270,9 +281,8 @@ function currentAdmin(path: string, hash: string): string {
   if (path === "/report-cards" || path.startsWith("/report-cards/")) return "report-cards";
   if (path === "/sections" || path.startsWith("/sections/")) return "groups";
   if (path === "/offerings" || path.startsWith("/offerings/")) return "offerings";
-  if (path === "/manage/timetable") return "timetable";
-  if (path === "/admin" && hash === "#accounts") return "accounts";
-  if (path === "/admin" && hash === "#sections") return "sections";
+  if (path === "/account-management") return "accounts";
+  if (path === "/device") return "device";
   if (path === "/admin") return "home";
   return "home";
 }
@@ -297,6 +307,6 @@ export function currentDestinationId(role: RoleName, pathname: string, hash: str
 function currentParent(path: string, hash: string): string {
   if (path.startsWith("/parent/children")) return "children";
   if (path === "/parent" && hash === "#children") return "children";
-  if (path === "/parent" && hash === "#this-phone") return "phone";
+  if (path === "/device") return "device";
   return "home";
 }

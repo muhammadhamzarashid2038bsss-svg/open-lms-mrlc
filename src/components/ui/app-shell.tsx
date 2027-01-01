@@ -9,7 +9,7 @@ import { navMessageKey, roleMessageKey } from "@/lib/i18n/nav";
 import { DrawerThemeSwitch, ThemeToggle } from "./theme-toggle";
 import type { RoleName } from "@/lib/auth/permissions";
 import { currentDestinationId } from "@/lib/navigation";
-import { productName } from "@/lib/product";
+import { MrlcShellBrand } from "./mrlc-logo";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { CenterClock } from "./center-clock";
@@ -32,14 +32,18 @@ function ShellNav({
   pathname,
   hash,
   onNavigate,
+  showAccountManagement,
+  showReportCards,
 }: {
   role: RoleName;
   pathname: string;
   hash: string;
   onNavigate: () => void;
+  showAccountManagement: boolean;
+  showReportCards: boolean;
 }) {
   const t = useT();
-  const items = shellNavigation(role);
+  const items = shellNavigation(role, { accountManagement: showAccountManagement, reportCards: showReportCards });
   const tone = toneClasses[ROLE_TONE[role]];
   // "This phone" and "Home" share /teacher. Only the hash decides between
   // them. A plain Home click must clear a leftover #this-phone, or the phone
@@ -91,6 +95,8 @@ export function AppShell({
   onSignOut,
   signOut,
   timeZone,
+  showAccountManagement = false,
+  showReportCards = false,
 }: {
   role: RoleName;
   userName: string;
@@ -99,6 +105,8 @@ export function AppShell({
   /// The live app passes the existing sign-out control. The preview passes a callback instead.
   signOut?: ReactNode;
   timeZone?: string | null;
+  showAccountManagement?: boolean;
+  showReportCards?: boolean;
 }) {
   const pathname = usePathname() ?? "/";
   const t = useT();
@@ -205,15 +213,22 @@ export function AppShell({
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[16rem_minmax(0,1fr)] print:block">
         {/* The column is the viewport height and does not scroll. Only the
             link list scrolls, so the clock stays pinned on a short laptop. */}
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-page lg:px-3 lg:py-4 print:hidden">
-          <p className="min-w-0 shrink-0 break-words px-3 pb-3 text-base font-semibold text-balance text-ink">{productName}</p>
-          <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
+        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-mrlc-nav lg:px-3 lg:py-4 print:hidden">
+          <MrlcShellBrand variant="sidebar" />
+          <ShellNav
+            role={role}
+            pathname={pathname}
+            hash={hash}
+            onNavigate={close}
+            showAccountManagement={showAccountManagement}
+            showReportCards={showReportCards}
+          />
           <div className="flex shrink-0 justify-center border-t border-line px-3 pt-3">
             <CenterClock timeZone={timeZone} role={role} variant="sidebar" />
           </div>
         </aside>
         <div className="flex min-h-dvh min-w-0 flex-col">
-          <header className="sticky top-0 z-30 h-14 border-b border-line bg-page print:hidden">
+          <header className="sticky top-0 z-30 h-14 border-b border-line bg-mrlc-nav lg:bg-canvas print:hidden">
             <div className="flex h-14 items-center gap-2 px-3">
               <button
                 ref={menuButtonRef}
@@ -226,7 +241,7 @@ export function AppShell({
                 {open ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
                 <span className="sr-only">{open ? t("common.closeMenu") : t("common.openMenu")}</span>
               </button>
-              <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink lg:hidden">{productName}</p>
+              <MrlcShellBrand variant="bar" />
               <div className="min-w-0 lg:hidden">
                 <CenterClock timeZone={timeZone} role={role} variant="bar" />
               </div>
@@ -260,10 +275,12 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label={t("common.menu")}
-            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-page px-3 py-4 sm:max-w-xs"
+            className="fixed inset-y-0 left-0 z-50 flex w-full flex-col gap-4 overflow-x-hidden overflow-y-auto border-r border-line bg-mrlc-nav px-3 py-4 sm:max-w-xs"
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 break-words px-4 text-base font-semibold text-ink">{productName}</p>
+              <div className="min-w-0 flex-1">
+                <MrlcShellBrand variant="drawer" />
+              </div>
               <button
                 type="button"
                 className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink"
@@ -277,7 +294,14 @@ export function AppShell({
               <p className="min-w-0 break-words text-base font-semibold text-ink">{userName}</p>
               <Badge tone={tone}>{t(roleMessageKey(role))}</Badge>
             </div>
-            <ShellNav role={role} pathname={pathname} hash={hash} onNavigate={close} />
+            <ShellNav
+            role={role}
+            pathname={pathname}
+            hash={hash}
+            onNavigate={close}
+            showAccountManagement={showAccountManagement}
+            showReportCards={showReportCards}
+          />
             <div className="mt-auto flex flex-col items-stretch gap-3">
               <div className="flex justify-start px-4">
                 <CenterClock timeZone={timeZone} role={role} variant="drawer" />

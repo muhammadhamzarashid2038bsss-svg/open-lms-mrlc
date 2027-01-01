@@ -45,7 +45,7 @@ describe("spreadsheet print views", () => {
     });
     render(<SpreadsheetReport file={file} />);
     const text = container.textContent ?? "";
-    expect(text).toContain("Learner roster");
+    expect(text).toContain("Student roster");
     expect(text).toContain("Harbour Centre");
     expect(text).toContain("Morning group");
     expect(text).toContain("English");
@@ -130,7 +130,7 @@ describe("spreadsheet tools", () => {
     expect(container.querySelector("#roster")).not.toBeNull();
     expect(container.querySelector("#attendance")).not.toBeNull();
     expect(container.querySelector("#gradebook")).toBeNull();
-    expect(container.textContent).toContain("Learner roster");
+    expect(container.textContent).toContain("Student roster");
     expect(container.textContent).toContain("Attendance records");
     expect(container.textContent).not.toContain("Gradebook");
     const actions = [...container.querySelectorAll("button")].map((button) => button.getAttribute("formaction"));

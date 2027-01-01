@@ -4,7 +4,7 @@ import { DeviceGate } from "@/components/device-gate";
 import { SignedFrame } from "@/components/signed-frame";
 import { getActor } from "@/lib/auth/actor";
 import { prisma } from "@/lib/db";
-import { homeForRole } from "@/lib/auth/permissions";
+import { canOpenAccountManagement, canShowReportCardsNavigation, homeForRole } from "@/lib/auth/permissions";
 import { readSessionClock } from "@/lib/auth/session";
 
 // A signed-in page has to wait for the session before any shell is sent.
@@ -42,6 +42,8 @@ export default async function SignedInLayout({ children }: { children: ReactNode
         centerId={actor.centerId}
         learnerId={actor.learnerId}
         timeZone={center?.timezone ?? null}
+        showAccountManagement={canOpenAccountManagement(actor)}
+        showReportCards={canShowReportCardsNavigation(actor)}
       >
         {children}
       </SignedFrame>

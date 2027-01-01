@@ -306,6 +306,27 @@ describe("account changes on throwaway users", () => {
       where: { name: "Morning Group", course: { center: { code: "DEMO" } } },
       select: { id: true },
     });
+    const teacherUser = await prisma.user.findUniqueOrThrow({
+      where: { email: "teacher.one@demo.invalid" },
+      select: { id: true },
+    });
+    // canResetPin checks class-teacher assignment rows, not legacy sectionTeacher teaching links.
+    let classTeacherAssignmentId: string | null = null;
+    const openClassTeacher = await prisma.classTeacherAssignment.findFirst({
+      where: { sectionId: morning.id, teacherId: teacherUser.id, endsOn: null },
+      select: { id: true },
+    });
+    if (!openClassTeacher) {
+      const createdRow = await prisma.classTeacherAssignment.create({
+        data: {
+          sectionId: morning.id,
+          teacherId: teacherUser.id,
+          startsOn: new Date("2026-09-01T00:00:00.000Z"),
+        },
+        select: { id: true },
+      });
+      classTeacherAssignmentId = createdRow.id;
+    }
     const teacherOne = await actorByEmail("teacher.one@demo.invalid");
     const created = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -354,6 +375,9 @@ describe("account changes on throwaway users", () => {
     } finally {
       await prisma.enrollment.deleteMany({ where: { learnerId: created.profile.id } });
       await removeUser(created.profile.userId);
+      if (classTeacherAssignmentId) {
+        await prisma.classTeacherAssignment.delete({ where: { id: classTeacherAssignmentId } });
+      }
     }
   });
 

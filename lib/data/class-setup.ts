@@ -13,6 +13,7 @@ import { createLearnerGroup, enrolLearner, updateLearnerGroup } from "./learner-
 import { assignOfferingTeacher, createOffering, endOfferingTeacher } from "./offerings";
 import { writeAuditEvent } from "./audit";
 import { STANDARD_SUBJECTS } from "../class-setup-subjects";
+import { sectionForStudentRoster } from "./class-roster-access";
 
 export { STANDARD_SUBJECTS };
 
@@ -415,7 +416,7 @@ export async function createStudentAccount(
   input: { sectionId: string; displayName: string; learnerCode: string; ageBand: string; pin: string },
   db: Db = prisma,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const section = await managedClass(actor, input.sectionId, db);
+  const section = await sectionForStudentRoster(actor, input.sectionId, db);
   if (!section) return { ok: false, message: "That class was not found." };
   const displayName = input.displayName.trim();
   const learnerCode = input.learnerCode.trim().toUpperCase();
@@ -468,6 +469,9 @@ export async function addExistingStudent(
   learnerId: string,
   db: Db = prisma,
 ) {
+  if (actor.role === "TEACHER") {
+    return { ok: false, message: "Only a director can add an existing student from the centre list." };
+  }
   return enrolLearner(actor, sectionId, learnerId, db);
 }
 

@@ -24,11 +24,11 @@ export async function resetPinAction(_prev: FormState, formData: FormData): Prom
     pin,
   );
   if (result.status === "hidden") {
-    return { error: "That learner code is not one you can change." };
+    return { error: "That student code is not one you can change." };
   }
   if (result.status === "invalid") return { error: result.message };
   return {
-    message: "The new PIN is saved. That learner is signed out of other devices. Tell them the new PIN in person. Leave this page when you have done that.",
+    message: "The new PIN is saved. That student is signed out of other devices. Tell them the new PIN in person. Leave this page when you have done that.",
   };
 }
 

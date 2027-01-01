@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useT } from "@/components/i18n/locale-provider";
+import { mrlcLightOnly } from "@/lib/product";
 import { THEME_EVENT, applyTheme, readThemeChoice, writeThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cx } from "./tones";
 
@@ -16,6 +17,7 @@ const CHOICE_KEYS: Record<ThemeChoice, "theme.system" | "theme.light" | "theme.d
 /// Sun when the page is light, moon when it is dark. The name says System,
 /// Light, or Dark, which is the saved choice rather than only the paint.
 export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
+  if (mrlcLightOnly) return null;
   const pathname = usePathname() ?? "";
   const t = useT();
   const menuId = useId();
@@ -117,6 +119,7 @@ export function ThemeToggle({ placement }: { placement: "down" | "up" }) {
 /// The drawer uses a switch instead of the menu. The menu was a card that
 /// opened upward and was cut off by the drawer, leaving a white sliver.
 export function DrawerThemeSwitch() {
+  if (mrlcLightOnly) return null;
   const pathname = usePathname() ?? "";
   const t = useT();
   const [choice, setChoice] = useState<ThemeChoice>("system");

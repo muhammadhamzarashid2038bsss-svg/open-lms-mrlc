@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/i18n/locale-provider";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import {
   explainSyncCode,
@@ -55,6 +57,7 @@ export function AttendanceSyncPanel({
   syncing: boolean;
   onSync: () => void;
 }) {
+  const t = useT();
   const lastSent = formatWhen(report?.lastSuccessAt ?? null);
   const codes = new Map<string, number>();
   for (const rejection of report?.rejections ?? []) {
@@ -80,8 +83,13 @@ export function AttendanceSyncPanel({
         <StatusIcon aria-hidden="true" className={`${syncStripCompact.icon} shrink-0 md:size-5`} />
         <div className="min-w-0 flex-1">
           <h2 className="sr-only">Attendance sync</h2>
-          <p aria-live="polite" className={`max-w-none ${syncStripCompact.message} md:text-base md:font-normal md:leading-normal`}>
+          <p aria-live="polite" className={`max-w-none ${syncStripCompact.message} leading-tight md:text-base md:font-normal`}>
             {headline}
+          </p>
+          <p className={`max-w-none ${syncStripCompact.secondary} mt-0.5 leading-tight`}>
+            <Link className="font-normal underline underline-offset-2 opacity-90 hover:opacity-100" href="/device">
+              {t("device.syncDetailsLink")}
+            </Link>
           </p>
           {lastSent ? (
             <p className={`max-w-none ${syncStripCompact.secondary} text-muted md:text-sm md:leading-normal`}>

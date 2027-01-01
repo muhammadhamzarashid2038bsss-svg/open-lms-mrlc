@@ -14,9 +14,6 @@ export type TeacherOfferingCard = {
   sectionName: string;
 };
 
-function timetableHref(offering: TeacherOfferingCard): string {
-  return `/sections/${offering.sectionId}/timetable?offeringId=${offering.id}`;
-}
 
 export function TeacherSectionList({
   offerings,
@@ -41,9 +38,6 @@ export function TeacherSectionList({
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Link className={buttonClass} href={`/teacher/offerings/${offering.id}`}>
                 {t("list.openSubject")}
-              </Link>
-              <Link className={secondaryButtonClass} href={timetableHref(offering)}>
-                {t("list.timetable")}
               </Link>
               <Link className={secondaryButtonClass} href={`/teacher/offerings/${offering.id}/performance`}>
                 {t("list.performance")}

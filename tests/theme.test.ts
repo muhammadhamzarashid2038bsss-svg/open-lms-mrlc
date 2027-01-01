@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { THEME_STORAGE_KEY, isPrintPath, themeBootScript, themeChoice } from "@/lib/theme";
 
 describe("theme choice", () => {
-  it("keeps system, light, and dark, and treats anything else as system", () => {
-    expect(themeChoice("system")).toBe("system");
+  it("forces light in the MRLC build regardless of saved or invalid values", () => {
+    expect(themeChoice("system")).toBe("light");
     expect(themeChoice("light")).toBe("light");
-    expect(themeChoice("dark")).toBe("dark");
-    expect(themeChoice(null)).toBe("system");
-    expect(themeChoice("blue")).toBe("system");
+    expect(themeChoice("dark")).toBe("light");
+    expect(themeChoice(null)).toBe("light");
+    expect(themeChoice("blue")).toBe("light");
   });
 
   it("keeps the handoff print view on the light path", () => {
@@ -17,11 +17,12 @@ describe("theme choice", () => {
     expect(isPrintPath("/handoff/report-1/print/extra")).toBe(false);
   });
 
-  it("boots from storage before paint and survives a blocked store", () => {
+  it("boots light before paint without following system dark preference", () => {
     expect(themeBootScript).toContain("try");
     expect(themeBootScript).toContain("catch");
     expect(themeBootScript).toContain(THEME_STORAGE_KEY);
-    expect(themeBootScript).toContain("prefers-color-scheme: dark");
-    expect(themeBootScript).toContain("themeLock");
+    expect(themeBootScript).toContain("light");
+    expect(themeBootScript).not.toContain("prefers-color-scheme: dark");
+    expect(themeBootScript).not.toContain('classList.toggle("dark",dark)');
   });
 });
